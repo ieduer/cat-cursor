@@ -6,15 +6,16 @@ The macOS 1.4.7 arm64 ZIP, House-Motion.mp4 and SHA256SUMS.txt are distributed t
 Use the matching source tag and verify the checksum before installation.
 Version v1.4.6 is the preceding arm64 recovery package. Keep application data in place.
 
-## 2026-12-26 10:07 UTC · Guardian movement
+## 2026-12-26 10:16 UTC · Guardian movement
 
 In 1.4.7 the dot and the effect register the actual press immediately.
 The guardian keeps its path and velocity. Its claws, head or wings respond
 locally without forcing the animal onto the target. Midnight still lands a paw
 on the precise point. Front, midsection and tail respond in sequence through
 damped springs. The orca stock extends continuously from the saddle to the
-shared fluke notch. The dragon advances by integrating directions over 47
-equal segments. Inspect an entire turn and repeated taps with each button.
+shared fluke notch. The dragon uncoils into low flight. Resample its 97-point
+curve at 48 equal arc-length positions. The wave reaches the tail half a
+cycle after the head. Tail extension also follows its own speed response. Inspect an entire turn and repeated taps with each button.
 The web exporter must retain these material masks and response channels.
 
 Version 1.4.6 uses separate damped acceleration and follow-through for

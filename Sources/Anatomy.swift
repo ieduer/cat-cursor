@@ -20,7 +20,7 @@ struct Anatomy {
         parts.append(P4(bend,axis,twist,mask))
     }
 
-    init(_ house: House, _ p: Pose, _ time: Float, _ beat: Float, _ wind: Float, _ hit: Float, cycle: Float = 0) {
+    init(_ house: House, _ p: Pose, _ time: Float, _ beat: Float, _ wind: Float, _ hit: Float, cycle: Float = 0, wake: Float? = nil) {
         let wave = sin(beat), wave2 = sin(beat-1.2), awake = 1-p.tuck
         let heave = (34-p.chest.z)*1.6
         let neck = (p.headPitch-0.28) * -0.59
@@ -32,45 +32,70 @@ struct Anatomy {
         let curl = p.tuck*0.65
         let jaw = min(1,0.13+0.09*sin(time*3.1)+0.3*wind+0.42*hit+0.8*p.mouth)*awake
         if house == .zhizhi {
-            // Integrate directions along the spine. A travelling bend can
-            // uncurl the dragon without pumping the length of its body.
-            let pulse = beat+0.16*sin(beat+0.7)
-            let glide = awake
-            var pos = V3(103+11*wave,-78+14*cos(pulse)+0.28*heave,9*sin(pulse+0.51))
+            // Start in a low coil. Reach forward from the head and open
+            // each successive section on the way to horizontal flight.
+            let flight = smooth(wind/0.76)*awake
+            let aft = smooth((wake ?? wind)/0.76)*awake
+            let undulate = (0.66+0.34*wind)*awake
+            let phase = beat+0.07*sin(2*beat)
+            let lift = 13*sin(phase)*undulate
+            let headY = -65+37*flight+lift+0.24*heave
+            let reachX = 11*cos(phase)*awake
+            var path = [V3](), distances = [Float]()
+            path.reserveCapacity(97); distances.reserveCapacity(97)
+            var length: Float = 0
+            for i in 0...96 {
+                let u = Float(i)/96, arc = 2*Float.pi*u
+                // The travelling wave reaches the tail root half a cycle
+                // after the nose. A slower curl gives the waist depth.
+                let lag = phase-Float.pi*u
+                let waveY = (13+43*u)*sin(lag)*undulate
+                let unfolding = mix(flight,aft,smooth(u))
+                let coilX = 90-237*u-39*sin(arc*1.52)
+                let coilY = -65+127*u+58*sin(arc-0.42)+24
+                let dashX = 159-366*u
+                let dashY = -28+31*u+40*sin(arc*1.16-0.45)+17
+                let x = mix(coilX,dashX,unfolding)+reachX*(1-u)
+                let y = mix(coilY,dashY,unfolding)+waveY+0.24*heave*(1-u)
+                let z = (51-8*flight)*sin(arc+0.73)+36*u*cos(lag-0.37)*undulate
+                let q = V3(x,y,z)
+                if let last = path.last { length += simd_distance(last,q) }
+                path.append(q); distances.append(length)
+            }
+            var j = 1
             for i in 0..<48 {
-                let u = Float(i)/47
-                spine.append(P4(pos.x,pos.y,pos.z,37+3*sin(4*u)-14*u*u))
-                let v = (Float(i)+0.5)/47
-                let a = 2*Float.pi*v
-                let travelling = pulse-7.7*v
-                let lift = (0.14*sin(travelling)+0.11*sin(2*pulse-12*v))*glide
-                let slope = 2.42+0.21*wind+1.30*cos(a+0.12)+lift
-                let sweep = 0.57*cos(a+0.32)+0.25*sin(travelling+0.73)*glide
-                pos += V3(cos(slope)*cos(sweep),sin(slope)*cos(sweep),sin(sweep))*11.4
+                let u = Float(i)/47, d = length*u
+                while j<96 && distances[j]<d { j+=1 }
+                let f = (d-distances[j-1])/max(0.001,distances[j]-distances[j-1])
+                let q = path[j-1]+(path[j]-path[j-1])*f
+                let radius = 43-20*u*u+4*sin(5*u)
+                spine.append(P4(q.x,q.y,q.z,radius))
             }
             let end = spine[47], head = spine[0]
-            let tipWave = sin(pulse-2.06)*awake
-            mount(2,end.x,end.y,end.z-9,0.93,0.61,185,163,0.54+0.32*tipWave,0.26,0.21*wave,23,
-                  0.49*sin(pulse-2.79),1,0.35*tipWave)
-            for j in stride(from: 44, through: 4, by: -6) {
-                let a = spine[j], lag = pulse-Float(j)*0.175
-                mount(5,a.x+5,a.y-a.w*0.51,a.z-13,0.95,0.5,126,61,
-                      0.13+0.29*sin(lag),0.29,0.21,8,0.25*sin(lag-0.73),1)
+            let echo = sin(phase-Float.pi)*awake
+            mount(2,end.x,end.y,end.z-11,0.943,0.677,176,136,
+                  0.28-0.54*aft+0.28*echo,0.20,0.26*echo,18,
+                  0.29*sin(phase-3.86),1,0.34*cos(phase-3.78))
+            for j in stride(from:44,through:4,by:-6) {
+                let v = spine[j], lag = phase-Float(j)*0.067
+                mount(5,v.x+6,v.y-v.w*0.60,v.z-12,0.95,0.5,148,69,
+                      0.19+0.26*sin(lag),0.18,0.17,7,0.33*sin(lag-0.93),1)
             }
             mount(1,0,0,0,0,0,1,1,0,0,0,-1)
             for side: Float in [-1,1] {
-                let front = spine[side>0 ? 14 : 11], rear = spine[side>0 ? 37 : 33]
+                let front = spine[side>0 ? 12 : 9], rear = spine[side>0 ? 31 : 27]
                 let paw = side>0 ? p.fl : p.fr
-                let reach = sin(pulse-0.65+0.88*side)
-                let follow = sin(pulse-3.8+0.93*side)
-                mount(4,rear.x,rear.y,rear.z+side*30,0.82,0.19,118,115,
-                      -0.09+0.42*follow+0.11*side,0.13,side*0.34,19,0.31*sin(pulse-4.68+side))
-                mount(3,front.x+6,front.y+12,front.z+side*34,0.18,0.18,162,155,
-                      0.16+0.32*reach-(paw.x-13)*0.009-strike,0.11,side*0.39,21,
-                      0.34*sin(pulse-1.51+side)-0.55*strike)
+                let reach = sin(phase-0.87+0.86*side)
+                let fold = sin(phase-2.59+side*0.76)
+                mount(4,rear.x,rear.y+12,rear.z+side*32,0.82,0.19,139,134,
+                      -0.29+0.34*fold+0.31*flight,0.19,side*0.37,20,0.31*cos(phase-3.36+side))
+                mount(3,front.x+9,front.y+9,front.z+side*35,0.18,0.18,160,143,
+                      0.03+0.29*reach-0.26*flight-(paw.x-13)*0.009-strike,
+                      0.10,side*0.33,22,0.35*sin(phase-1.72+side)-0.57*strike)
             }
-            mount(0,head.x,head.y-3,head.z,0.58,0.58,289,230,nod-0.13+0.11*cos(pulse+0.6),
-                  0.5*p.headYaw+0.13*wave,0.10,64,0.11*wave,1,0.12*wave,7+jaw)
+            mount(0,head.x,headY,head.z,0.58,0.58,297,236,
+                  nod-0.13-0.14*flight+0.095*cos(phase+0.61),
+                  0.48*p.headYaw+0.09*wave,0.08,66,0.09*wave,1,0.09*wave,7+jaw)
         } else if house == .xijing {
             // The wave and streamers are separate illustrations, not fins.
             // Rotate all three attachments with the body. The peduncle
@@ -251,7 +276,7 @@ let anatomyVertex = """
         float3 nearAxis = cross(up,tangent);
         float arc = (uv.y-.5)*3.14159265;
         local = ring.xyz + ring.w*(up*sin(arc)+nearAxis*side*cos(arc));
-        st = float2(.19+.62*abs(fract(uv.x*4.5)*2.-1.),.47-.44*sin(arc));
+        st = float2(.19+.62*abs(fract(uv.x*4.5)*2.-1.),.49+.43*sin(arc));
     } else {
         // Two meeting skins enclose each bone. The body, leg, plume and
         // flight feather each have their own independently sampled radius.

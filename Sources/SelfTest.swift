@@ -268,15 +268,26 @@ enum SelfTest {
                       "point \(error) peak \(peak)")
             }
             if house == .zhizhi {
-                var worst: Float = 0
+                var shortest: Float = .infinity, longest: Float = 0, reach: Float = .infinity
+                var opposition: Float = 0
                 for i in 0..<72 {
-                    let b = Anatomy(house,Pose(),0,Float(i)*0.1,Float(i%2),0)
-                    for j in 1..<48 {
-                        let d = b.spine[j]-b.spine[j-1]
-                        worst = max(worst,abs(simd_length(V3(d.x,d.y,d.z))-11.4))
+                    let beat = Float(i)*Float.pi/36
+                    for speed: Float in [0,0.45,1] {
+                        let b = Anatomy(house,Pose(),0,beat,speed,0)
+                        for j in 1..<48 {
+                            let d = b.spine[j]-b.spine[j-1]
+                            let span = simd_length(V3(d.x,d.y,d.z))
+                            shortest = min(shortest,span); longest = max(longest,span)
+                        }
+                        if speed == 1 {
+                            reach = min(reach,b.spine[0].x-b.spine[47].x)
+                            let other = Anatomy(house,Pose(),0,beat + .pi,speed,0)
+                            opposition += (b.spine[0].y-other.spine[0].y)*(b.spine[47].y-other.spine[47].y)
+                        }
                     }
                 }
-                check("dragon keeps equal spacing throughout the stride",worst<0.001)
+                check("dragon spine keeps continuous spacing",shortest>3 && longest<17,"\(shortest)...\(longest)")
+                check("dragon extends low with half-cycle tail delay",reach>345 && opposition<0,"\(reach) \(opposition)")
             }
             if house == .xijing {
                 var joined = true

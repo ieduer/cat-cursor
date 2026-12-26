@@ -1,6 +1,15 @@
 # Cat Cursor on this Mac
 
-## 2026-12-26 10:07 UTC · Mac 1.4.7 (16)
+## 2026-12-26 10:16 UTC · Mac 1.4.7 (17)
+
+Apple Silicon executable SHA-256 `1a56f52e65d57952a06c9a398b667c3ace8d3ab8fb46c93392373e9daf5ab2a6`.
+444 checks passed. The dragon now reaches forward from a coil, with a
+half-cycle delay at the tail. All 600 frames of the nine-guardian reel
+cleared the cell edges. Keep build 16 as the immediate local backup and
+v1.4.6 as the public rollback. See CF reports/operations/midnight-vitality-1226/tap/soar
+for installation, release and site verification.
+
+## Superseded local build · 2026-12-26 10:07 UTC · Mac 1.4.7 (16)
 
 Apple Silicon executable SHA-256 `45a9363ee322ffcddeb7996ef18e9731948e3f9ee479b2d814a4ca4176741233`.
 443 checks passed, including repeated taps during a turn on all nine guardians,

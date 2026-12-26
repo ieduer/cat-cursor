@@ -101,6 +101,7 @@ final class Animator {
     var rollAngle: Float = 0
     var rollSpeed: Float = 5
     var loudness: Float = 0.7
+    private(set) var tailWind: Float = 0
     private(set) var wind: Float = 0 // lifts a cape: 0 hangs, 1 flies straight back
     private var blinkAt: Float = 2, twitchAt: Float = 3
 
@@ -136,12 +137,13 @@ final class Animator {
         surface.reset()
         strike = (act == .leftPaw || act == .rightPaw || act == .bothPaws) ? 1 - smooth((x - 0.17)/0.23) : 0
         if let house { paintPhase = frac(x/house.period) }
-        t = x; time = x; phase = x * gait; rollAngle = x * rollSpeed; wind = act == .run ? 1 : act == .walk ? 0.45 : 0; snap()
+        t = x; time = x; phase = x * gait; rollAngle = x * rollSpeed; wind = act == .run ? 1 : act == .walk ? 0.45 : 0; tailWind = wind; snap()
     }
 
     func step(_ dt: Float) {
         time += dt
         wind += ((act == .run ? 1 : act == .walk || act == .drag ? 0.45 : act == .fall ? 0.7 : 0) - wind) * (1 - exp(-7 * dt))
+        if house == .zhizhi { tailWind += (wind-tailWind)*(1-exp(-4.7*dt)) }
         if let house {
             // Carry momentum and wing phase across gait changes. The head
             // initiates a turn. The shoulder banks, then the tail catches up.

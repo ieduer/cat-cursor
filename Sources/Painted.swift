@@ -256,7 +256,7 @@ extension House {
         let floor: Float = ground ? 99 + 0.36*p.lift + 0.6*sin(time*2.4) : (winged ? 96 : 104) + rise + hover
         var x: Float = 120 + sign*(8*sin(arc)+1.7*tailBeat-3*wind)
         var y: Float = floor + 3*(1-cos(arc))
-        let anatomy = Anatomy(self,p,time,beat,wind,hit,cycle:actor?.phase ?? 0)
+        let anatomy = Anatomy(self,p,time,beat,wind,hit,cycle:actor?.phase ?? 0, wake:actor?.tailWind)
         let contact = P4(0,0,tap,0)
         let flap = sin(beat)
         let wing: Float = winged ? 8*flap : (self == .xijing ? 4*flap : 0)
