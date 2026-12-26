@@ -2,9 +2,9 @@
 
 This is the operating guide for the local macOS branch of ieduer/cat-cursor.
 The repository's [README](README.md) documents installation, controls, builds and settings.
-The macOS 1.4.2 arm64 ZIP, House-Motion.mp4 and SHA256SUMS.txt are distributed through ieduer/cat-cursor Releases.
+The macOS 1.4.3 arm64 ZIP, House-Motion.mp4 and SHA256SUMS.txt are distributed through ieduer/cat-cursor Releases.
 Use the matching source tag and verify the checksum before installation.
-Version v1.4.1 is the preceding arm64 recovery package. Keep application data in place.
+Version v1.4.2 is the preceding arm64 recovery package. Keep application data in place.
 
 ## 2026-12-26 · Mouse presses and houses
 
@@ -13,12 +13,14 @@ renders at contact before the next scheduled frame. The display link still polls
 if an event is unavailable. The extra listener observes mouse downs only while
 the overlay runs and adds no new key monitoring or login configuration.
 
-Version 1.4.2 (9) uses the original transparent artwork from ieduer/bdfz-beasts
+Version 1.4.3 (10) uses the original transparent artwork from ieduer/bdfz-beasts
 4017186. The checked-in Beasts directory is the runtime asset authority. The app
 runs offline. Scripts/house-atlas.py reads the original public/cels and motion
 files using local Chrome and Playwright. Run it with the absolute public path
 and a fresh output directory. In an isolated checkout use that output as Beasts
 and run Scripts/house-volume.py to compute each 768 × 768 depth atlas.
+Run Scripts/house-flow.py with NumPy and OpenCV to compute the paired motion
+vectors (480 × 480 RGBA byte fields). Each sequence wraps independently.
 Compare the 144 paintings and depth coverage per house before accepting changes.
 WebP compression can vary by Chrome version. Never rebuild in the release step.
 
@@ -28,12 +30,12 @@ of a 64 × 64 grid with a depth buffer, a moving light response and premultiplie
 alpha. View changes are limited to a relief and a facing flip. The unpainted
 back, hidden surfaces and any unrecorded poses are not reconstructed. The
 bones button shows the main control guides. No login changes are required.
-The Cat Cursor web exporter must copy the same paint and depth files.
+The Cat Cursor web exporter must copy the same paint, depth and flow files.
 
 To reproduce docs/houses.png, use the benchmark compile command below with
 Tests/HouseViews/main.swift as the driver and run it with an output PNG path.
 For the motion reel, substitute Tests/HouseMotion/main.swift, specify a new
-output directory, set CATCURSOR_REEL=1 for that offline executable to keep all nine textures resident, and encode f%04d.png at 30 fps. The footage shows the live
+output directory, set CATCURSOR_REEL=1 for that offline executable to keep all nine textures resident, and encode f%04d.png at 60 fps. The footage shows the live
 spring model in motion. Run --logictest in an isolated settings directory
 to check all 144 guardian and action pairs. Export site rigs from the same
 commit using the blog repository's scripts/midnight/render.zsh.

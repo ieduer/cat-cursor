@@ -86,6 +86,10 @@ final class Animator {
     var turnRate: Float = 0          // set by the follower: turning speed, and speeding up (+) or braking (-)
     var push: Float = 0
     var house: House?
+    private(set) var paintPhase: Float = 0
+    private var cadence: Float = 0
+    private(set) var bank: Float = 0
+    private(set) var followThrough: Float = 0
     var heading: Float = -2.3        // ground angle; 0 = right, -pi/2 = towards the viewer
     var phase: Float = 0             // walk cycle
     var gait: Float = 1.3            // cycles per second, set by the follower
@@ -124,12 +128,24 @@ final class Animator {
     func snap() { pose = target(); motion = Pose.still }
     func seek(_ x: Float) {
         strike = (act == .leftPaw || act == .rightPaw || act == .bothPaws) ? 1 - smooth((x - 0.17)/0.23) : 0
+        if let house { paintPhase = frac(x/house.period) }
         t = x; time = x; phase = x * gait; rollAngle = x * rollSpeed; wind = act == .run ? 1 : act == .walk ? 0.45 : 0; snap()
     }
 
     func step(_ dt: Float) {
         time += dt
         wind += ((act == .run ? 1 : act == .walk || act == .drag ? 0.45 : act == .fall ? 0.7 : 0) - wind) * (1 - exp(-7 * dt))
+        if let house {
+            // Carry momentum and wing phase across gait changes. The head
+            // initiates a turn. The shoulder banks, then the tail catches up.
+            let speed: Float = act == .sit ? 0.72 : (act == .sleep ? 0.32 : 1)
+            let target = speed / house.period + wind*(house.winged ? 0.64 : 0.92)
+            if cadence == 0 { cadence = target }
+            cadence += (target-cadence)*(1-exp(-7*dt))
+            paintPhase = frac(paintPhase+cadence*dt)
+            bank += (max(-1,min(1,turnRate*0.10))-bank)*(1-exp(-12*dt))
+            followThrough += (bank-followThrough)*(1-exp(-5*dt))
+        }
         let d = act.duration
         // While the button is held, freeze the tap at the moment of contact.
         if held, act == .leftPaw || act == .rightPaw || act == .bothPaws, t > 0.16 { t = 0.16 } else { t += dt }

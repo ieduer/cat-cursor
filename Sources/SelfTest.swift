@@ -140,6 +140,20 @@ enum SelfTest {
             check("paint and depth " + style.name, house.icon != nil &&
                   dims?[kCGImagePropertyPixelWidth] as? Int == 3456 &&
                   dims?[kCGImagePropertyPixelHeight] as? Int == 3456 && volume?.count == 768*768)
+            let vectors = house.resource("flow").flatMap { try? Data(contentsOf:$0) }
+            check("interframe flow " + style.name, vectors?.count == 480*480*4)
+            let continuity = Animator()
+            continuity.house = house
+            var previous: Float = 0, continuous = true
+            for i in 0..<180 {
+                continuity.play([Act.idle,.walk,.run,.drag,.sit,.idle][i/30])
+                continuity.step(1.0/60)
+                let phase = continuity.paintPhase
+                let d = frac(phase-previous)
+                continuous = continuous && d > 0 && d < 0.05
+                previous = phase
+            }
+            check("gait changes keep their phase " + style.name, continuous)
             var strokes = Set<Int>()
             for act in Act.allCases {
                 let actor = Animator()

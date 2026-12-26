@@ -1,6 +1,16 @@
 # Cat Cursor on this Mac
 
-## 2026-12-26 07:43 UTC · Mac 1.4.2 (9)
+## 2026-12-26 07:49 UTC · Mac 1.4.3 (10)
+
+Apple Silicon executable SHA-256 `d8f804342a11449d39397f97f9d03be7e4a78065318ef639fc3edaa3d69c3d79`.
+All 334 checks passed. Cadence continues across gait changes and the tail
+follows the bank. The relief and colour share motion-compensated sampling.
+Inspected the 70 views and sampled the 600-frame silent reel. Comparing
+the walk/run interval at the same 30 Hz, the 95th percentile of per-animal
+mean absolute pixel changes went from 17.57 to 12.83 on a 0–255 scale.
+This measures frame differences only. Recovery is v1.4.2.
+
+## Historical verification · 2026-12-26 07:43 UTC · Mac 1.4.2 (9)
 
 The Apple Silicon executable SHA-256 is
 `e55ab92eeff3f9f4ea47827464c62c4a8473da4320050434cf439b837fbd48d6`.

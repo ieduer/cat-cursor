@@ -6,10 +6,10 @@ import simd
 typealias P4 = SIMD4<Float>
 struct PaintedPose {
     let house: House
-    var cell, rotation, bend, joints, pivot, contact: P4
+    var cell, rotation, bend, joints, pivot, contact, ripple: P4
     var shadow: Float
     var dye, trim, accent, glint, edge: P4
-    var track: [P4] { [cell,rotation,bend,joints,pivot,contact] }
+    var track: [P4] { [cell,rotation,bend,joints,pivot,contact,ripple] }
 }
 
 extension House {
@@ -47,29 +47,23 @@ extension House {
         }
     }
     var period: Float { [1.32,1.48,0.66,1.48,1.12,1.4,1.51,1.54,1.1][House.allCases.firstIndex(of:self)!] }
-    func exposure(_ act: Act, _ t: Float, _ time: Float, _ phase: Float) -> Int {
-        let idle = frac(time/period)
-        func cel(_ track: Int, _ u: Float) -> Int { 24*track + min(23,max(0,Int(u*24))) }
+    func exposure(_ act: Act, _ t: Float, _ phase: Float) -> Float {
         switch act {
         case .leftPaw, .rightPaw, .bothPaws:
-            // The first event renders the original contact exposure. Hold
-            // it during the button hold, then finish the painted recovery.
-            let m = act == .leftPaw ? 0 : (act == .rightPaw ? 3 : 1)
-            let mark: Float = [0.462,0.605,0.28,0.548][m]
-            return cel(m, mark+(1-mark)*smooth((t-0.16)/((act.duration ?? 0.42)-0.16)))
-        case .walk: return cel(5,phase)
-        case .run: return cel(winged ? 5 : 3,phase)
-        case .drag: return cel(2,0.33+0.23*sin(phase*2 * .pi))
-        case .sit: return cel(5,frac(time/period*0.62))
-        case .sleep: return cel(2,0.43+0.045*sin(time*1.7))
-        case .wake: return cel(2,0.43+0.57*smooth(t/0.9))
-        case .stretch: return cel(2,t/1.3)
-        case .fall: return cel(4,smooth((t-0.5)/1.8))
-        case .meow: return cel(0,t/1.1)
-        case .purr: return cel(5,frac(idle+0.12*sin(time*8)))
-        case .roll: return cel(5,frac(phase))
-        case .loading: return cel(5,frac(time/period*1.25))
-        case .idle: return cel(5,idle)
+            let mark: Float = act == .leftPaw ? 11 : (act == .rightPaw ? 85 : 38)
+            let end: Float = act == .leftPaw ? 23 : (act == .rightPaw ? 95 : 47)
+            // Direct contact, a brief hold, then a controlled release.
+            let q = clamp01((t-0.16)/((act.duration ?? 0.42)-0.16))
+            return mix(mark,end,q*(1.38-0.38*q))
+        case .sleep: return 48+10+sin(t*1.7)
+        case .wake: return 58+13*smooth(t/0.9)
+        case .stretch: return 48+23*clamp01(t/1.3)
+        case .fall: return 96+23*smooth((t-0.5)/1.8)
+        case .meow: return 23*clamp01(t/1.1)
+        // Preserve the same playhead across all continuous locomotion.
+        // Transfer the gait to the limbs and trunk below instead of cycling
+        // an attack clip when the pointer passes the running threshold.
+        default: return 120+min(23.999,24*phase)
         }
     }
 
@@ -93,25 +87,36 @@ extension House {
     func frame(_ p: Pose, _ s: Style, _ heading: Float, _ time: Float, _ wind: Float, _ hit: Float,
                _ actor: Animator?, _ shadow: Float, _ bones: Bool) -> RigFrame {
         let act = actor?.act ?? .idle, age = actor?.t ?? time
-        let slot = exposure(act,age,time,actor?.phase ?? frac(time))
+        let phase = actor?.paintPhase ?? frac(time/period)
+        let slot = exposure(act,age,phase)
+        let beat = phase*2 * .pi
+        let stride = (actor?.phase ?? 0)*2 * .pi
+        let bank = actor?.bank ?? 0, follow = actor?.followThrough ?? 0
+        let active = 1-p.tuck
+        let lift = sin(beat-0.48)*active
+        let tailBeat = sin(beat-1.35)*active
+        let gait = wind*sin(stride)
+        let carried = act == .drag ? 1 as Float : 0
         let rest = House.styles.first { $0.house == self }!
         func tint(_ value: String, _ base: String) -> P4 {
             value == base ? .zero : NSColorCache.rgba(value)
         }
         let facing = heading - (actor?.spin ?? 0)
         let sign: Float = cos(facing) < 0 ? -1 : 1
-        let yaw = -0.58*sin(facing)+0.26*p.headYaw
-        let tilt = 0.16*p.headPitch + 0.07*sin(time*2.2)
+        let yaw = -0.58*sin(facing)+0.26*p.headYaw+0.14*bank+0.08*lift
+        let tilt = 0.16*p.headPitch + 0.07*sin(time*2.2)+0.08*lift-0.1*gait
         var roll = (act == .roll ? wrapAngle(actor?.rollAngle ?? 0) : p.rollX*0.24) + p.headRoll*0.31
+        roll += (airborne ? 0.09 : 0.042)*lift - 0.12*bank + 0.065*gait
+        roll += carried * (0.22+0.12*sin(time*5))
         let tuck = p.tuck
         let arc = act == .fall || act == .purr ? actor?.spin ?? 0 : 0
         let side = clamp01((p.fr.x-p.fl.x)/12+0.5)
         let tap = (act == .leftPaw || act == .rightPaw || act == .bothPaws) ? hit : 0
         let scale: Float = (self == .chengyi ? 157 : 148) * (1-0.13*tuck)
         let bob = (p.chest.z-34)*0.23 + p.lift*0.56 + sin(time*2.1)*1.4
-        let rise = (airborne ? 6 : 0) + bob + 3*wind - 12*tuck
+        let rise = (airborne ? 6 : 0) + bob + 3*wind - 12*tuck + (airborne ? 4.5 : 1.5)*lift + 4*abs(gait)
         let floor: Float = 111 + rise
-        var x: Float = 120 + sign*8*sin(arc)
+        var x: Float = 120 + sign*(8*sin(arc)+1.7*tailBeat-3*wind)
         var y: Float = floor + 3*(1-cos(arc))
         var contact = P4.zero
         if tap > 0 {
@@ -124,14 +129,20 @@ extension House {
             x = mix(x,120+33*cos(facing)-sign*(along*cos(roll)-vertical*sin(roll)),tap)
             y = mix(y,58+14*sin(facing)-along*sin(roll)-vertical*cos(roll),tap)
         }
-        let flap = sin(time*2 * .pi/period)
+        let flap = sin(beat)
         let wing: Float = winged ? 8*flap : (self == .xijing ? 4*flap : 0)
         let near = (p.fl.z-p.fr.z)*0.21 + (0.5-side)*tap*10
-        let tail = p.tailSide*5 + sin(time*3.2)*3 + p.hip.y*0.36
+        let tail = p.tailSide*5 + 5*tailBeat + p.hip.y*0.36-9*follow
         let bend = P4(p.head.y*0.42+5*p.headYaw,wing,near,tail)
         let pivot = P4(0.17*p.squash-0.08*tuck,0.22*p.headRoll,0.11*p.headPitch,0.08*sin(arc))
+        let swing = (p.fl.x-p.fr.x)*0.003
+        let reach = max(-0.06,min(0.06,swing))*(1-tap)
+        let give = (1-tap)*active
+        let lag: Float = (self == .xijing || self == .zhizhi ? 0.067 : 0.035)*tailBeat
+        let ripple = P4((lag-0.055*follow)*give,(winged ? 0.054 : 0.016)*flap*give,
+                        reach,(0.035*lift+0.04*bank)*give)
         let paint = PaintedPose(house:self, cell:P4(Float(slot),x,y,scale),
-            rotation:P4(yaw+0.22*sin(arc),tilt,roll,sign), bend:bend, joints:anchors,pivot:pivot,contact:contact,
+            rotation:P4(yaw+0.22*sin(arc),tilt,roll,sign), bend:bend, joints:anchors,pivot:pivot,contact:contact,ripple:ripple,
             shadow:shadow, dye:tint(s.fur,rest.fur),trim:tint(s.fur2,rest.fur2),
             accent:tint(s.accessoryColor,rest.accessoryColor),glint:tint(s.eye,rest.eye),
             edge:SIMD4(NSColorCache.rgba(s.outline).xyzRGB,s.outlineWidth))

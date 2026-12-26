@@ -4,17 +4,27 @@ import Metal
 private let paintedShader = """
 #include <metal_stdlib>
 using namespace metal;
-struct Frame { float4 cell, rotation, bend, joints, pivot, contact, crop, screen, dye, trim, accent, glint, edge; };
-struct V { float4 clip [[position]]; float3 p; float2 uv; float2 local; };
+struct Frame { float4 cell, rotation, bend, joints, pivot, contact, ripple, crop, screen, dye, trim, accent, glint, edge; };
+struct V { float4 clip [[position]]; float3 p; float2 uv; float2 nextUV; };
 static float field(float2 v) { return exp(-dot(v,v)); }
 static float2 turn(float2 p,float a) { return float2(dot(p,float2(cos(a),-sin(a))),dot(p,float2(sin(a),cos(a)))); }
 vertex V shell(uint id [[vertex_id]], uint side [[instance_id]], constant Frame &f [[buffer(0)]],
-               texture2d<float,access::read> volume [[texture(0)]]) {
+               texture2d<float> volume [[texture(0)]], texture2d<float> motion [[texture(1)]]) {
     uint2 pixel = uint2(id%64,id/64);
     uint cell = uint(f.cell.x);
     uint2 origin = uint2(cell%12,cell/12);
     float2 uv = float2(pixel)/63;
-    float radius = volume.read(origin*64+pixel).r;
+    uint next = cell%24==23 ? cell-23 : cell+1;
+    float2 originB = float2(next%12,next/12);
+    float t = fract(f.cell.x);
+    constexpr sampler linearTap(filter::linear,address::clamp_to_edge);
+    // Estimate the inverse maps at the intermediate time using both
+    // directions. A disagreement limits how far thin features can drift.
+    float4 flow = (motion.sample(linearTap,(float2(origin)+clamp(uv,.013,.987))/12,level(0))*255-128)/576;
+    float2 delta = (flow.xy*(1-t)-flow.zw*t);
+    float2 a = clamp(uv-t*delta,.006,.994), b = clamp(uv+(1-t)*delta,.006,.994);
+    float2 at = (float2(origin)+a)/12, bt = (originB+b)/12;
+    float radius = mix(volume.sample(linearTap,at,level(0)).r,volume.sample(linearTap,bt,level(0)).r,t);
     float2 head = uv-f.joints.xy, joint = uv-f.joints.zw;
     float skull = field(head*float2(6,7));
     float pinion = field((joint+float2(.16,.22))*float2(3.9,4));
@@ -26,6 +36,9 @@ vertex V shell(uint id [[vertex_id]], uint side [[instance_id]], constant Frame 
     xy += skull*(turn(head,f.pivot.y)-head)*float2(1,-1);
     xy.y += f.pivot.z*skull + f.pivot.x*xy.y;
     xy.x += f.pivot.w*pinion;
+    xy.y += tail*f.ripple.x + pinion*f.ripple.y + skull*f.ripple.w;
+    xy.x += paw*f.ripple.z - tail*f.ripple.z*.44;
+    xy.y += paw*abs(f.ripple.z)*.55;
     float3 p = float3(xy*f.cell.w,z);
     p.xz = turn(p.xz,-f.rotation.x);
     p.yz = turn(p.yz,f.rotation.y);
@@ -35,13 +48,15 @@ vertex V shell(uint id [[vertex_id]], uint side [[instance_id]], constant Frame 
     V v;
     v.p=p;
     v.clip=float4((p.xy-f.crop.xy)*f.screen.x/f.crop.zw*2-1,.5-p.z/400,1);
-    v.uv=(float2(origin)+clamp(uv,.006,.994))/12;
-    v.local=uv;
+    v.uv=at; v.nextUV=bt;
     return v;
 }
 fragment float4 paint(V v [[stage_in]], constant Frame &f [[buffer(0)]],texture2d<float> art [[texture(0)]]) {
     constexpr sampler tex(filter::linear,mip_filter::linear,address::clamp_to_edge);
-    float4 c = art.sample(tex,v.uv);
+    float t=fract(f.cell.x);
+    float4 a=art.sample(tex,v.uv), b=art.sample(tex,v.nextUV);
+    float conf=smoothstep(.16,.72,abs(a.a-b.a));
+    float4 c=mix(a,b,mix(t,smoothstep(.32,.68,t),conf));
     float3 normal = normalize(cross(dfdx(v.p),dfdy(v.p)));
     if (normal.z<0) normal=-normal;
     float light=dot(normal,float3(-.43,.58,.69));
@@ -82,10 +97,10 @@ final class PaintedRenderer {
     private let surface, shadow: MTLRenderPipelineState
     private let depth: MTLDepthStencilState
     private let indices: MTLBuffer
-    private var depthTex, art, volume: MTLTexture?
+    private var depthTex, art, volume, motion: MTLTexture?
     private var current: House?
     // Only the offline motion reel alternates all nine textures every frame.
-    private var reel: [House:(MTLTexture,MTLTexture)] = [:]
+    private var reel: [House:(MTLTexture,MTLTexture,MTLTexture)] = [:]
 
     init(_ d: MTLDevice) {
         device = d
@@ -119,7 +134,7 @@ final class PaintedRenderer {
     private func load(_ house: House, _ cb: MTLCommandBuffer) -> Bool {
         if house == current { return true }
         if let pair = reel[house] {
-            (art,volume) = pair
+            (art,volume,motion) = pair
             current = house
             return true
         }
@@ -127,12 +142,15 @@ final class PaintedRenderer {
               let src = CGImageSourceCreateWithURL(url as CFURL,nil),
               let image = CGImageSourceCreateImageAtIndex(src,0,nil),
               image.width == 3456, image.height == 3456,
+              let flow = house.resource("flow"), let vectors = try? Data(contentsOf:flow), vectors.count == 480*480*4,
               let map = try? Data(contentsOf:path), map.count == 768*768 else { return false }
         let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rgba8Unorm,width:3456,height:3456,mipmapped:true)
         td.usage = .shaderRead
         let vd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.r8Unorm,width:768,height:768,mipmapped:false)
         vd.usage = .shaderRead
-        guard let tex = device.makeTexture(descriptor:td), let shape = device.makeTexture(descriptor:vd),
+        let md = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rgba8Unorm,width:480,height:480,mipmapped:false)
+        md.usage = .shaderRead
+        guard let field = device.makeTexture(descriptor:md), let tex = device.makeTexture(descriptor:td), let shape = device.makeTexture(descriptor:vd),
               let c = CGContext(data:nil,width:3456,height:3456,bitsPerComponent:8,bytesPerRow:3456*4,
                                 space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue),
               let data = c.data, let b = cb.makeBlitCommandEncoder() else { return false }
@@ -140,11 +158,14 @@ final class PaintedRenderer {
         tex.replace(region:MTLRegionMake2D(0,0,3456,3456),mipmapLevel:0,withBytes:data,bytesPerRow:3456*4)
         map.withUnsafeBytes { shape.replace(region:MTLRegionMake2D(0,0,768,768),mipmapLevel:0,
                                            withBytes:$0.baseAddress!,bytesPerRow:768) }
+        vectors.withUnsafeBytes { field.replace(region:MTLRegionMake2D(0,0,480,480),mipmapLevel:0,
+                                                withBytes:$0.baseAddress!,bytesPerRow:480*4) }
+        motion = field
         b.generateMipmaps(for:tex)
         b.endEncoding()
         art = tex; volume = shape; current = house
         if Bundle.main.bundleIdentifier == nil && ProcessInfo.processInfo.environment["CATCURSOR_REEL"] == "1" {
-            reel[house] = (tex,shape)
+            reel[house] = (tex,shape,field)
         }
         return true
     }
@@ -176,6 +197,7 @@ final class PaintedRenderer {
         e.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
         e.setRenderPipelineState(surface)
         e.setVertexTexture(volume,index:0)
+        e.setVertexTexture(motion,index:1)
         e.setFragmentTexture(art,index:0)
         e.drawIndexedPrimitives(type:.triangle,indexCount:indices.length/2,indexType:.uint16,
                                 indexBuffer:indices,indexBufferOffset:0,instanceCount:2)
