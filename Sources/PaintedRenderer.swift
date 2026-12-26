@@ -4,8 +4,8 @@ import Metal
 private let paintedShader = """
 #include <metal_stdlib>
 using namespace metal;
-struct Frame { float4 cell, rotation, bend, joints, pivot, contact, ripple, crop, screen, dye, trim, accent, glint, edge; };
-struct V { float4 clip [[position]]; float3 p; float2 uv; float2 nextUV; };
+struct Frame { float4 cell, rotation, bend, joints, pivot, contact, ripple, crop, screen, dye, trim, accent, glint, edge, sweep; };
+struct V { float4 clip [[position]]; float3 p; float2 uv; float2 nextUV; float2 exitUV; };
 static float field(float2 v) { return exp(-dot(v,v)); }
 static float2 turn(float2 p,float a) { return float2(dot(p,float2(cos(a),-sin(a))),dot(p,float2(sin(a),cos(a)))); }
 vertex V shell(uint id [[vertex_id]], uint side [[instance_id]], constant Frame &f [[buffer(0)]],
@@ -25,13 +25,30 @@ vertex V shell(uint id [[vertex_id]], uint side [[instance_id]], constant Frame 
     float2 a = clamp(uv-t*delta,.006,.994), b = clamp(uv+(1-t)*delta,.006,.994);
     float2 at = (float2(origin)+a)/12, bt = (originB+b)/12;
     float radius = mix(volume.sample(linearTap,at,level(0)).r,volume.sample(linearTap,bt,level(0)).r,t);
+    uint prev = uint(f.screen.z);
+    float2 exitUV = (float2(prev%12,prev/12)+clamp(uv,.008,.992))/12;
+    if(f.screen.w>0) radius = mix(radius,volume.sample(linearTap,exitUV,level(0)).r,f.screen.w);
     float2 head = uv-f.joints.xy, joint = uv-f.joints.zw;
     float skull = field(head*float2(6,7));
     float pinion = field((joint+float2(.16,.22))*float2(3.9,4));
     float paw = field((joint-float2(.13,.19))*float2(5,6));
     float tail = field((uv-float2(.22,.60))*float2(4.9,3));
     float ridge = dot(float4(skull,pinion,paw,tail),f.bend)+skull*5+paw*3-tail*4;
-    float z = ridge + (side==0 ? 1 : -1)*radius*17;
+    // Expose the rounded cross section on the way through a turn.
+    float profile = f.rotation.w, around = 1-profile*profile;
+    // Taper the two surfaces to a shared silhouette. At grazing angles
+    // pull pigment from just inside the contour to cover the exposed rim.
+    float seal = smoothstep(.055,.38,radius);
+    float z = ridge*profile + (side==0 ? 1 : -1)*radius*(17+around*12)*mix(1.0,seal,saturate(around*2.5));
+    if (around>.01 && radius<.42) {
+        float2 h = float2(1./768,0);
+        float2 d = float2(volume.sample(linearTap,at+h,level(0)).r-volume.sample(linearTap,at-h,level(0)).r,
+                          volume.sample(linearTap,at+h.yx,level(0)).r-volume.sample(linearTap,at-h.yx,level(0)).r);
+        float2 inset = d*(.031*saturate(around*2.5)*(1-seal));
+        at += inset; bt += inset;
+    }
+    // The neck takes the bend first, while the rear follows the old path.
+    float twist = f.sweep.x*(smoothstep(.18,.83,uv.x)-.46)*1.8;
     float2 xy = (uv-.5)*float2(1,-1);
     xy += skull*(turn(head,f.pivot.y)-head)*float2(1,-1);
     xy.y += f.pivot.z*skull + f.pivot.x*xy.y;
@@ -40,15 +57,15 @@ vertex V shell(uint id [[vertex_id]], uint side [[instance_id]], constant Frame 
     xy.x += paw*f.ripple.z - tail*f.ripple.z*.44;
     xy.y += paw*abs(f.ripple.z)*.55;
     float3 p = float3(xy*f.cell.w,z);
-    p.xz = turn(p.xz,-f.rotation.x);
+    p.xz = turn(p.xz,-f.rotation.x-twist);
     p.yz = turn(p.yz,f.rotation.y);
     p.xy = turn(p.xy,f.rotation.z);
-    p.x *= f.rotation.w;
+
     p.xy += f.cell.yz;
     V v;
     v.p=p;
     v.clip=float4((p.xy-f.crop.xy)*f.screen.x/f.crop.zw*2-1,.5-p.z/400,1);
-    v.uv=at; v.nextUV=bt;
+    v.uv=at; v.nextUV=bt; v.exitUV=exitUV;
     return v;
 }
 fragment float4 paint(V v [[stage_in]], constant Frame &f [[buffer(0)]],texture2d<float> art [[texture(0)]]) {
@@ -57,8 +74,14 @@ fragment float4 paint(V v [[stage_in]], constant Frame &f [[buffer(0)]],texture2
     float4 a=art.sample(tex,v.uv), b=art.sample(tex,v.nextUV);
     float conf=smoothstep(.16,.72,abs(a.a-b.a));
     float4 c=mix(a,b,mix(t,smoothstep(.32,.68,t),conf));
+    if(f.screen.w>0) c=mix(c,art.sample(tex,v.exitUV),f.screen.w);
     float3 normal = normalize(cross(dfdx(v.p),dfdy(v.p)));
     if (normal.z<0) normal=-normal;
+    float edgeOn = 1-f.rotation.w*f.rotation.w;
+    if (edgeOn>.04 && c.a>.18) {
+        float coverage=mix(c.a,1.0,smoothstep(.04,.4,edgeOn)*smoothstep(.18,.52,c.a));
+        c*=coverage/c.a;
+    }
     float light=dot(normal,float3(-.43,.58,.69));
     float gleam=pow(saturate(dot(normal,float3(-.32,.29,.90))),15.0);
     float luma=dot(c.rgb,float3(.3,.59,.11))/max(c.a,.001);
@@ -77,7 +100,7 @@ fragment float4 paint(V v [[stage_in]], constant Frame &f [[buffer(0)]],texture2
         col+=f.edge.rgb*rim*(1-c.a);
         c.a+=rim*(1-c.a);
     }
-    if(c.a < .002) discard_fragment();
+    if(c.a < .002+.26*(1-f.rotation.w*f.rotation.w)) discard_fragment();
     return float4(min(col,c.aaa),c.a);
 }
 vertex float4 floorVertex(uint i [[vertex_id]]) {
@@ -187,7 +210,7 @@ final class PaintedRenderer {
         rp.depthAttachment.loadAction = .clear; rp.depthAttachment.storeAction = .dontCare
         guard let e = cb.makeRenderCommandEncoder(descriptor:rp) else { return false }
         let controls = p.track + [P4(offset.x,offset.y,Float(tex.width),Float(tex.height)),
-                                   P4(scale,p.shadow,0,0),p.dye,p.trim,p.accent,p.glint,p.edge]
+                                   P4(scale,p.shadow,p.previous,p.dissolve),p.dye,p.trim,p.accent,p.glint,p.edge,P4(p.curl,0,0,0)]
         controls.withUnsafeBytes {
             e.setVertexBytes($0.baseAddress!,length:$0.count,index:0)
             e.setFragmentBytes($0.baseAddress!,length:$0.count,index:0)

@@ -44,7 +44,7 @@ Open **Customize → Styles** and scroll past Emoji. The rows below Midnight sho
 
 The Mac build carries the full painted sequences from [九院爭鋒](https://github.com/ieduer/bdfz-beasts/tree/4017186/public/cels). Each guardian has 144 transparent paintings. Metal projects each one onto a two-sided relief mesh. The silhouette determines thickness, while the head, wings, feet and tail respond to Midnight’s motion springs. Drag the preview to change the viewing angle. The opposite direction uses the mirrored painting. The original artwork supplies a profile view, so a separately painted back is unavailable.
 
-The latest build follows the movement of paint between adjacent frames. Walking, running and stopping share one continuous cycle, with the head leading each turn and the tail following. All 16 actions are available. Left, right and middle clicks start at three different contact frames. There is no added outline by default. The first three views below hold the same painting while the camera turns.
+The latest build follows the movement of paint between adjacent frames. Walking, running and stopping share one continuous cycle. On a reversal the neck leads the body through a curved turn. The wings bank and the tail follows. Interrupted rolls retain angular momentum, and adjacent actions blend over 180 ms. All 16 actions are available. Left, right and middle clicks start at three different contact frames. There is no added outline by default. The first three views below hold the same painting while the camera turns.
 
 [Watch the nine guardians move](https://github.com/ieduer/cat-cursor/releases/download/v1.4.3/House-Motion.mp4) · 10 seconds, 60 fps, silent
 

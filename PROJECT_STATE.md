@@ -1,6 +1,18 @@
 # Cat Cursor on this Mac
 
-## 2026-12-26 07:49 UTC · Mac 1.4.3 (10)
+## 2026-12-26 07:58 UTC · Mac 1.4.3 (11)
+
+Apple Silicon executable SHA-256 `d22d2bf3d60ec96d2e18cb4abbb099c3412c9493c54fd3a2477f09aadb077b4f`.
+388 checks passed including all 9 × 16 motions, both turn and roll recovery
+at 30/60/120 Hz and immediate strikes. The nine reliefs now bank through
+reversals with velocity continuity. Reviewed 70 stills and both turns in the
+600-frame Metal reel. Against the unpublished build 10, the two peak RGB
+changes were 11.78 vs 17.82 and 15.13 vs 20.07 (mean absolute difference per
+guardian at 60 Hz, scale 0–255). The metric covers frame changes only.
+Recovery is v1.4.2. Release and install receipts are in CF's
+reports/operations/midnight-1226/REPORT.md.
+
+## Superseded local candidate · 2026-12-26 07:49 UTC · Mac 1.4.3 (10)
 
 Apple Silicon executable SHA-256 `d8f804342a11449d39397f97f9d03be7e4a78065318ef639fc3edaa3d69c3d79`.
 All 334 checks passed. Cadence continues across gait changes and the tail

@@ -7,9 +7,79 @@ typealias P4 = SIMD4<Float>
 struct PaintedPose {
     let house: House
     var cell, rotation, bend, joints, pivot, contact, ripple: P4
+    var previous: Float = 0, dissolve: Float = 0, curl: Float = 0
     var shadow: Float
     var dye, trim, accent, glint, edge: P4
     var track: [P4] { [cell,rotation,bend,joints,pivot,contact,ripple] }
+}
+
+// A single spring carries angular velocity across interruptions. Integrate
+// analytically so a display running at 30/60/120 Hz sees the same response.
+struct Response {
+    var x: Float = 0, v: Float = 0
+    mutating func approach(_ goal: Float, rate: Float, dt: Float, angular: Bool = false) {
+        let gap = angular ? wrapAngle(x-goal) : x-goal
+        let b = v+rate*gap, decay = exp(-rate*dt)
+        x = goal+(gap+b*dt)*decay
+        if angular { x = wrapAngle(x) }
+        v = (v-rate*b*dt)*decay
+    }
+}
+
+// State belongs to an animator, never to a shared material or renderer.
+final class SurfaceMotion {
+    private var yaw = Response(), roll = Response(), height = Response(), lateral = Response()
+    private var side: Float = 1, last: Float = -1
+    private var source: Float = 0, previous: Float = 0, remaining: Float = 0
+    private var lag: Float = 0
+    func reset() { last = -1 }
+
+    func project(_ p: inout PaintedPose, facing: Float, time: Float, act: Act) {
+        let first = last < 0 || time < last || time-last > 0.25
+        let dt = first ? 0 : max(0,time-last)
+        let contact = p.contact.z >= 0.999
+        let horizontal = cos(facing)
+        // Keep the same shoulder forward while hovering near the vertical.
+        if first || contact || abs(horizontal) > 0.15 { side = horizontal < 0 ? -1 : 1 }
+        // Keep the face on the near arc even when the pointer reverses
+        // through the far vertical. A planted strike uses the measured angle.
+        let look = p.rotation.x
+        let target = side > 0 ? look : Float.pi-look
+        let rate: Float = p.house == .chengyi ? 19 : (p.house == .xijing || p.house == .zhizhi ? 13 : 16)
+        if first || contact {
+            yaw = Response(x:wrapAngle(target)); roll = Response(x:p.rotation.z*side)
+            height = Response(x:p.cell.z); lateral = Response(x:p.cell.y)
+            lag = 0; remaining = 0
+        } else {
+            yaw.approach(target,rate:rate,dt:dt,angular:true)
+            roll.approach(p.rotation.z*side,rate:act == .roll ? 33 : 19,dt:dt,angular:true)
+            height.approach(p.cell.z,rate:34,dt:dt)
+            lateral.approach(p.cell.y,rate:31,dt:dt)
+            lag += (yaw.v-lag)*(1-exp(-7*dt))
+            // Resolve only true clip boundaries. Locomotion and atlas wraps
+            // keep their own continuous paired flow.
+            if Int(source)/24 != Int(p.cell.x)/24 {
+                if remaining < 0.5 { previous = source }
+                remaining = 1
+            }
+            remaining = max(0,remaining-dt/0.18)
+        }
+        let bank = max(-1,min(1,yaw.v/14))
+        let profile = max(-1,min(1,cos(yaw.x)/0.78))
+        p.rotation.x = yaw.x
+        p.rotation.w = profile
+        p.curl = bank*(1-profile*profile)
+        p.rotation.z = roll.x - (p.house.airborne ? 0.18 : 0.09)*bank
+        p.cell.y = lateral.x
+        p.cell.z = height.x + (p.house.airborne ? 4 : -3)*abs(bank)
+        p.ripple.x -= max(-0.065,min(0.065,lag*0.004))
+        p.ripple.w += 0.024*bank
+        p.bend.x += 6*bank
+        p.bend.w -= min(7,max(-7,lag*0.6))
+        p.previous = previous; p.dissolve = smooth(remaining)
+        source = p.cell.x
+        last = time
+    }
 }
 
 extension House {
@@ -103,7 +173,7 @@ extension House {
         }
         let facing = heading - (actor?.spin ?? 0)
         let sign: Float = cos(facing) < 0 ? -1 : 1
-        let yaw = -0.58*sin(facing)+0.26*p.headYaw+0.14*bank+0.08*lift
+        let yaw = min(-0.075,0.28*sin(facing)+0.22*p.headYaw+0.12*bank+0.07*lift-0.34)
         let tilt = 0.16*p.headPitch + 0.07*sin(time*2.2)+0.08*lift-0.1*gait
         var roll = (act == .roll ? wrapAngle(actor?.rollAngle ?? 0) : p.rollX*0.24) + p.headRoll*0.31
         roll += (airborne ? 0.09 : 0.042)*lift - 0.12*bank + 0.065*gait
@@ -141,15 +211,22 @@ extension House {
         let lag: Float = (self == .xijing || self == .zhizhi ? 0.067 : 0.035)*tailBeat
         let ripple = P4((lag-0.055*follow)*give,(winged ? 0.054 : 0.016)*flap*give,
                         reach,(0.035*lift+0.04*bank)*give)
-        let paint = PaintedPose(house:self, cell:P4(Float(slot),x,y,scale),
+        var paint = PaintedPose(house:self, cell:P4(Float(slot),x,y,scale),
             rotation:P4(yaw+0.22*sin(arc),tilt,roll,sign), bend:bend, joints:anchors,pivot:pivot,contact:contact,ripple:ripple,
             shadow:shadow, dye:tint(s.fur,rest.fur),trim:tint(s.fur2,rest.fur2),
             accent:tint(s.accessoryColor,rest.accessoryColor),glint:tint(s.eye,rest.eye),
             edge:SIMD4(NSColorCache.rgba(s.outline).xyzRGB,s.outlineWidth))
+        if let actor, !actor.exportLocalTracks {
+            actor.surface.project(&paint,facing:facing,time:time,act:act)
+        } else if sign < 0 {
+            paint.rotation.x = .pi-paint.rotation.x
+            paint.rotation.z *= -1
+        }
+        x = paint.cell.y; y = paint.cell.z
         var f = RigFrame()
         f.painted = paint
         func anchor(_ u: Float, _ v: Float) -> V2 {
-            V2(x+sign*(u-0.5)*scale*cos(yaw),y+(0.5-v)*scale)
+            V2(x+(u-0.5)*scale*cos(paint.rotation.x),y+(0.5-v)*scale)
         }
         f.head = anchor(anchors.x,anchors.y)
         f.earTop = V2(f.head.x,y+scale*0.34)

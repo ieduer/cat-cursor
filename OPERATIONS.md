@@ -13,7 +13,7 @@ renders at contact before the next scheduled frame. The display link still polls
 if an event is unavailable. The extra listener observes mouse downs only while
 the overlay runs and adds no new key monitoring or login configuration.
 
-Version 1.4.3 (10) uses the original transparent artwork from ieduer/bdfz-beasts
+Version 1.4.3 (11) uses the original transparent artwork from ieduer/bdfz-beasts
 4017186. The checked-in Beasts directory is the runtime asset authority. The app
 runs offline. Scripts/house-atlas.py reads the original public/cels and motion
 files using local Chrome and Playwright. Run it with the absolute public path
@@ -27,7 +27,10 @@ WebP compression can vary by Chrome version. Never rebuild in the release step.
 Painted.swift maps the 16 actions to the six painted sequences, with measured
 contacts at slots 11, 85 and 38. PaintedRenderer.swift deforms the two sides
 of a 64 × 64 grid with a depth buffer, a moving light response and premultiplied
-alpha. View changes are limited to a relief and a facing flip. The unpainted
+alpha. SurfaceMotion steers each relief through a near-side arc with a damped
+angular response, delayed tail and a 180 ms bridge between sequences. Only
+a planted strike bypasses easing. The web exporter sets exportLocalTracks
+so the browser can integrate its own pointer history. The unpainted
 back, hidden surfaces and any unrecorded poses are not reconstructed. The
 bones button shows the main control guides. No login changes are required.
 The Cat Cursor web exporter must copy the same paint, depth and flow files.

@@ -23,6 +23,7 @@ final class Follower {
     private var last: CGPoint?
     private var trail: CGPoint?           // dragged behind the pointer like a leash, so the cat faces where it is going
     private var velocity = 0.0
+    private var glide = CGPoint.zero
     private var wanted: Float = -2.3
     private var downAt: CGPoint?, dragging = false, scrollIdle: Double = 9
     private var reversals: [(at: Double, speed: Double)] = [], dirX: CGFloat = 0, runX: CGFloat = 0, runStart: Double = 0
@@ -87,7 +88,20 @@ final class Follower {
         if m.leftClicks + m.rightClicks + m.otherClicks > 0 {
             // Place the paw on the new target even if the last movement outran the body.
             pos = goal
-            velocity = 0
+            velocity = 0; glide = .zero
+        } else if anim.house != nil {
+            // A critically damped body follows the paw. Keep velocity on
+            // reversals and release it smoothly when the target stops.
+            let rate: CGFloat = m.left ? 43 : 23
+            let h = CGFloat(dt), decay = exp(-rate*h)
+            func advance(_ delta: CGFloat, _ v: inout CGFloat) -> CGFloat {
+                let gap = delta*pullIn, b = v-rate*gap
+                v = (v-rate*b*h)*decay
+                return gap*(1-decay)+b*h*decay
+            }
+            let mx = advance(ex,&glide.x), my = advance(ey,&glide.y)
+            pos.x += mx; pos.y += my
+            speed = hypot(mx,my)/max(h,0.0001)
         } else if pullIn > 0 {
             let f = CGFloat(1 - exp(-(m.left ? 22.0 : 11.0) * dt)) * pullIn
             pos.x += ex * f; pos.y += ey * f
@@ -133,5 +147,5 @@ final class Follower {
         if m.scroll != 0 { anim.rollSpeed = max(4, min(16, Float(abs(m.scroll)) * 1.1 + 4)) * (m.scroll > 0 ? -1 : 1) }
         anim.step(Float(dt))
     }
-    func jump(to p: CGPoint) { pos = p; last = p }
+    func jump(to p: CGPoint) { pos = p; last = p; glide = .zero }
 }

@@ -154,6 +154,28 @@ enum SelfTest {
                 previous = phase
             }
             check("gait changes keep their phase " + style.name, continuous)
+            for fps in [30,60,120] {
+                let rider = Animator()
+                rider.house = house
+                let dt = 1/Float(fps)
+                var prior: Float?, peak: Float = 0, middle = false, settled = false
+                var rollExit: Float = 0, bridge = false
+                for i in 0..<(fps*3) {
+                    rider.heading = i < fps/3 ? 0 : -.pi
+                    rider.play(i < fps ? .run : i < fps*3/2 ? .roll : i < fps*2 ? .stretch : .idle)
+                    rider.step(dt)
+                    let p = buildRig(rider.pose,style:style,heading:rider.heading,eyes:rider.eyes,
+                                     spinner:-1,time:rider.time,wind:rider.wind,animation:rider).painted!
+                    if let prior { peak = max(peak,abs(wrapAngle(p.rotation.x-prior))) }
+                    if i < fps { middle = middle || abs(p.rotation.w)<0.6 }
+                    if i == fps-1 { settled = p.rotation.w < -0.95 }
+                    if i == fps*3/2 { rollExit = abs(p.rotation.z); bridge = p.dissolve > 0.8 }
+                    prior = p.rotation.x
+                }
+                check("continuous turn and settle \(fps) " + style.name,
+                      middle && settled && peak < 23*dt,"peak \(peak)")
+                check("roll inertia and exposure bridge \(fps) " + style.name, rollExit > 1 && bridge)
+            }
             var strokes = Set<Int>()
             for act in Act.allCases {
                 let actor = Animator()

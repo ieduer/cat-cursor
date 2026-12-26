@@ -85,7 +85,9 @@ final class Animator {
     private var motion = Pose.still  // how fast every joint is moving
     var turnRate: Float = 0          // set by the follower: turning speed, and speeding up (+) or braking (-)
     var push: Float = 0
-    var house: House?
+    var house: House? { didSet { if house != oldValue { surface.reset() } } }
+    let surface = SurfaceMotion()
+    var exportLocalTracks = false
     private(set) var paintPhase: Float = 0
     private var cadence: Float = 0
     private(set) var bank: Float = 0
@@ -127,6 +129,7 @@ final class Animator {
     }
     func snap() { pose = target(); motion = Pose.still }
     func seek(_ x: Float) {
+        surface.reset()
         strike = (act == .leftPaw || act == .rightPaw || act == .bothPaws) ? 1 - smooth((x - 0.17)/0.23) : 0
         if let house { paintPhase = frac(x/house.period) }
         t = x; time = x; phase = x * gait; rollAngle = x * rollSpeed; wind = act == .run ? 1 : act == .walk ? 0.45 : 0; snap()
