@@ -22,6 +22,16 @@ enum Effects {
             let k = (t - 0.09) / 0.3
             guard k > 0, k < 1 else { break }
             let p = CGPoint(x: CGFloat(f.paw.x), y: CGFloat(f.paw.y)), dir = CGFloat(a.heading)
+            if s.house == .xijing {
+                // A short ballistic splash at contact, separate from the skin.
+                for i in -2...2 {
+                    let dx = CGFloat(i)*18*k, dy = (27-5*CGFloat(abs(i)))*4*k*(1-k)
+                    let r = 2.35-1.4*k
+                    c.setFillColor(accent.withAlphaComponent(1-k).cgColor)
+                    c.fillEllipse(in: CGRect(x:p.x+dx-r,y:p.y+dy-r,width:2*r,height:2.45*r))
+                }
+                break
+            }
             let base = atan2(sin(dir) * 0.42, cos(dir))
             for i in -2...2 {
                 let g = base + CGFloat(i) * 0.5, r0 = 9 + 7 * k, r1 = r0 + 7 * (1 - k * 0.6)

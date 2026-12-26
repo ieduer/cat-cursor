@@ -30,32 +30,35 @@ struct Response {
 // State belongs to an animator, never to a shared material or renderer.
 final class SurfaceMotion {
     private var yaw = Response(), roll = Response(), height = Response(), lateral = Response()
-    private var shoulder: Float = 1, last: Float = -1
+    private var last: Float = -1
     private var source: Float = 0, previous: Float = 0, remaining: Float = 0
-    private var lag: Float = 0
+    private var lag: Float = 0, drive = Response(), trailing = Response()
     private var lastBody: Anatomy?, outgoing: Anatomy?
     func reset() { last = -1 }
 
-    func project(_ p: inout PaintedPose, facing: Float, time: Float, act: Act) {
+    func project(_ p: inout PaintedPose, facing: Float, time: Float, act: Act, acceleration: Float) {
         let first = last < 0 || time < last || time-last > 0.25
         let dt = first ? 0 : max(0,time-last)
         // A continuous near-side arc leaves no left/right switch on a
         // vertical gesture. A tap changes the contact point, never the yaw.
         let horizontal = cos(facing)
-        if first || abs(horizontal)>0.18 { shoulder = horizontal<0 ? -1 : 1 }
-        let side = shoulder*(0.56+0.44*smooth(abs(horizontal)/0.65))
+        // Continuous through a vertical reversal. Keep a profile on
+        // diagonal travel without a step when the leading shoulder changes.
+        let side = horizontal*sqrt(1.12/(0.12+horizontal*horizontal))
         let target = -.pi/2 + (.pi/2+p.rotation.x)*side
-        let rate: Float = p.house == .chengyi ? 16 : (p.house == .xijing || p.house == .zhizhi ? 11 : 13)
+        let rate: Float = p.house == .chengyi ? 19 : (p.house == .xijing || p.house == .zhizhi ? 14 : 16)
         if first {
             yaw = Response(x:wrapAngle(target)); roll = Response(x:p.rotation.z*side)
             height = Response(x:p.cell.z); lateral = Response(x:p.cell.y)
-            lag = 0; remaining = 0; outgoing = nil
+            lag = 0; remaining = 0; outgoing = nil; drive = Response(); trailing = Response()
         } else {
             yaw.approach(target,rate:rate,dt:dt,angular:true)
             roll.approach(p.rotation.z*(act == .roll ? (side < 0 ? -1 : 1) : side),rate:act == .roll ? 33 : 19,dt:dt,angular:true)
             height.approach(p.cell.z,rate:34,dt:dt)
             lateral.approach(p.cell.y,rate:31,dt:dt)
             lag += (yaw.v-lag)*(1-exp(-7*dt))
+            drive.approach(acceleration,rate:25,dt:dt)
+            trailing.approach(drive.x,rate:12,dt:dt)
             // Preserve limb phase when only the gait changes.
             if Int(source)/24 != Int(p.cell.x)/24 {
                 previous = source; outgoing = lastBody
@@ -67,7 +70,7 @@ final class SurfaceMotion {
         let profile = max(-1,min(1,cos(yaw.x)/0.78))
         p.rotation.x = yaw.x
         p.rotation.w = profile
-        p.curl = bank*(1-profile*profile)
+        p.curl = (0.74*bank+0.26*max(-1,min(1,lag/8)))*(1-0.74*profile*profile)
         p.rotation.z = roll.x - (p.house.airborne ? 0.18 : 0.09)*bank
         p.cell.y = lateral.x
         p.cell.z = height.x + (p.house.airborne ? 4 : -3)*abs(bank)
@@ -77,12 +80,33 @@ final class SurfaceMotion {
         p.bend.w -= min(7,max(-7,lag*0.6))
         p.previous = previous; p.dissolve = smooth(remaining)
         if let from = outgoing, remaining > 0, p.contact.z == 0 {
-            let k = p.dissolve
+            let k = p.dissolve*remaining
             for i in p.anatomy.parts.indices {
                 p.anatomy.parts[i] += (from.parts[i]-p.anatomy.parts[i])*k
             }
             for i in p.anatomy.spine.indices {
                 p.anatomy.spine[i] += (from.spine[i]-p.anatomy.spine[i])*k
+            }
+        }
+        // Load the shoulders on braking. Tail and wing tips keep moving
+        // after the weight settles. Leave planted paws and taps untouched.
+        let free = 1-p.contact.z
+        let load = drive.x*free, drag = (drive.x-trailing.x)*free
+        let swimming = p.house == .xijing, flying = p.house.winged
+        for i in stride(from: 0, to: p.anatomy.parts.count, by: 4) {
+            let slot = Int(p.anatomy.parts[i].w)
+            if slot == 0 {
+                p.anatomy.parts[i+2].x += (swimming ? 0.12 : 0.08)*load
+                if !swimming {
+                    p.anatomy.parts[i].x += 7*drag
+                    p.anatomy.parts[i].y += 10*load
+                }
+            } else if flying && (slot == 1 || slot == 2) {
+                p.anatomy.parts[i+3].x -= 0.32*drag
+                p.anatomy.parts[i+2].y += 0.11*load
+            } else if slot == (swimming ? 1 : flying ? 3 : 2) {
+                p.anatomy.parts[i+3].x += 0.39*drag
+                p.anatomy.parts[i+2].x += 0.16*load
             }
         }
         if p.contact.z > 0 {
@@ -207,7 +231,7 @@ extension House {
         var roll = (act == .roll ? wrapAngle(actor?.rollAngle ?? 0) : p.rollX*0.24) + p.headRoll*0.31
         roll += (airborne ? 0.055 : 0.023)*lift - 0.12*bank + 0.065*gait
         roll += carried * (0.22+0.12*sin(time*5))
-        if self == .xijing { roll += -0.16-0.21*wind-0.12*sin(beat+0.65) }
+        if self == .xijing { roll += -0.03-0.11*wind+0.11*sin(beat+0.15) }
         if self == .chengyi { roll += 0.18*(1-wind)-0.13*wind }
         if !airborne && self != .zhizhi && act != .roll { roll *= 0.37 }
         let tuck = p.tuck
@@ -219,7 +243,8 @@ extension House {
         let bob = (p.chest.z-34)*0.23 + p.lift*0.56 + sin(time*2.1)*1.4
         let rise = (airborne ? 6 : 0) + bob + 3*wind - 12*tuck + (airborne ? 4.5 : 1.5)*lift + 4*abs(gait)
         let ground = !airborne && self != .zhizhi
-        let hover: Float = self == .chengyi ? 2.3*sin(beat*3-0.72) : 0
+        let hover: Float = self == .chengyi ? 2.3*sin(beat*3-0.72) :
+            (self == .xijing ? 10*sin(beat-0.67)*active : (winged ? 6*sin(beat-1.2)*active : 0))
         let floor: Float = ground ? 99 + 0.36*p.lift + 0.6*sin(time*2.4) : (winged ? 96 : 104) + rise + hover
         var x: Float = 120 + sign*(8*sin(arc)+1.7*tailBeat-3*wind)
         var y: Float = floor + 3*(1-cos(arc))
@@ -255,7 +280,7 @@ extension House {
         paint.ripple.z = 0.8+0.2*sin(time*3.3+p.headYaw)
         paint.ripple.w = max(-1,min(1,p.headYaw*1.7+bank*0.6))
         if let actor, !actor.exportLocalTracks {
-            actor.surface.project(&paint,facing:facing,time:time,act:act)
+            actor.surface.project(&paint,facing:facing,time:time,act:act,acceleration:actor.push)
         } else if sign < 0 {
             paint.rotation.x = .pi-paint.rotation.x
             paint.rotation.z *= -1

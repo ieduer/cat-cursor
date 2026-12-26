@@ -1,6 +1,16 @@
 # Cat Cursor on this Mac
 
-## 2026-12-26 09:44 UTC · Mac 1.4.5 (14)
+## 2026-12-26 09:56 UTC · Mac 1.4.6 (15)
+
+Apple Silicon executable SHA-256 `3de148c221898ad61cde0428e9e56ff2d57e17a11c5ffd4d4bfc8378fd3e5347`.
+441 logic checks passed. The nine guardians and Midnight each began both
+presses on the first simulated frame of the same pursuit. The 600-frame
+preview includes the new gait, turning, braking and splash-free swimming.
+The single source view still limits the detail at the centre of a turn.
+Recovery uses v1.4.5 with the same settings and the visible background
+launch in OPERATIONS.md. See CF reports/operations/midnight-vitality-1226.
+
+## Superseded · 2026-12-26 09:44 UTC · Mac 1.4.5 (14)
 
 Apple Silicon executable SHA-256 `fd7a30a48e0396249a72cee330ff8268b0db5dc98467b31995a01ebb92210031`.
 431 checks passed. The 1.4.4 typing fade stayed hidden after a half-point

@@ -160,13 +160,35 @@ enum SelfTest {
                   dims?[kCGImagePropertyPixelWidth] as? Int == 1536 &&
                   dims?[kCGImagePropertyPixelHeight] as? Int == 1024 && volume?.count == 24672)
             let body = Anatomy(house,Pose(),0,0,0,0)
-            check("solid sockets and vertebrae " + style.name, body.count >= 6 &&
+            check("solid sockets and vertebrae " + style.name, (house == .xijing ? body.count == 5 : body.count >= 6) &&
                   body.spine.count == (house == .zhizhi ? 48 : 0) &&
                   (0..<body.count).allSatisfy { body.parts[$0*4+2].w != 0 })
+            if house == .xijing {
+                check("orca has two flippers and no attached water or streamers",
+                      (0..<body.count).map { Int(body.parts[$0*4].w) }.sorted() == [0,1,2,3,3])
+            }
             let action = Anatomy(house,Pose(),0.3,1.4,0.6,0)
             check("independent depth motion " + style.name,
                   (0..<body.count).contains { body.parts[$0*4+2].z != action.parts[$0*4+2].z ||
                                              body.parts[$0*4+3].z != action.parts[$0*4+3].z })
+            let braking = Animator()
+            braking.house = house
+            braking.play(.run)
+            var deflections: [Float] = []
+            for i in 0..<60 {
+                braking.push = i < 15 ? 1 : (i < 32 ? -1 : 0)
+                braking.step(1/60)
+                func frame(_ local: Bool) -> PaintedPose {
+                    braking.exportLocalTracks = local
+                    return buildRig(braking.pose,style:style,heading:0,eyes:braking.eyes,spinner:-1,
+                                    time:braking.time,wind:braking.wind,animation:braking).painted!
+                }
+                let local = frame(true), live = frame(false)
+                let face = (0..<body.count).first { body.parts[$0*4].w == 0 }!*4
+                deflections.append(live.anatomy.parts[face+2].x - local.anatomy.parts[face+2].x)
+            }
+            check("launch and brake settle independently " + style.name,
+                  deflections[14]>0.07 && deflections[31] < -0.07 && abs(deflections[59]) < 0.001)
             let continuity = Animator()
             continuity.house = house
             var previous: Float = 0, continuous = true

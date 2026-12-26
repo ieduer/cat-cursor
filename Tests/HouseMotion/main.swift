@@ -34,6 +34,7 @@ for frame in 0..<600 {
             }
             a.gait = act == .run ? 2.55 : 1.55
             a.play(act)
+            a.push = t<2.7 ? 0 : t<2.89 ? 1 : t<3.9 ? 0 : t<4.09 ? 1 : t<5.16 ? 0 : t<5.35 ? -1 : 0
             let next = -2.25 + 2*Float.pi*smooth((t-2.8)/2.52)
             a.turnRate = (next - a.heading) * 60
             a.heading = next

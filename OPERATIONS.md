@@ -2,11 +2,23 @@
 
 This is the operating guide for the local macOS branch of ieduer/cat-cursor.
 The repository's [README](README.md) documents installation, controls, builds and settings.
-The macOS 1.4.5 arm64 ZIP, House-Motion.mp4 and SHA256SUMS.txt are distributed through ieduer/cat-cursor Releases.
+The macOS 1.4.6 arm64 ZIP, House-Motion.mp4 and SHA256SUMS.txt are distributed through ieduer/cat-cursor Releases.
 Use the matching source tag and verify the checksum before installation.
-Version v1.4.4 is the preceding arm64 recovery package. Keep application data in place.
+Version v1.4.5 is the preceding arm64 recovery package. Keep application data in place.
 
-## 2026-12-26 09:41 UTC · Pointer recovery
+## 2026-12-26 09:56 UTC · Guardian movement
+
+Version 1.4.6 uses separate damped acceleration and follow-through for
+shoulders, tails and wings. A continuous angular target replaces the shoulder
+switch during a turn. Front-facing heads use the cheek and snout regions of
+the same original painting. All six source rectangles are preserved.
+The orca uses five live mounts from four of them. Its two flippers move
+independently. Keep water and the blue streamer off the swimming animal.
+Only a short tap splash belongs to Effects. The blog exporter renders its
+own clean orca fallback and no longer uses the original water-filled atlas.
+Test both WebGL2 and Canvas after exporting the v3 tracks.
+
+## Pointer recovery
 
 In 1.4.5 (14) any mouse movement wakes a typing fade, including half a
 point. Only the standard arrow is eligible for replacement. Other shapes
