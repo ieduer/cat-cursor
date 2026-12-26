@@ -73,6 +73,25 @@ enum SelfTest {
         fade.step(1/60, enabled: true, pressed: true, idle: 1)
         fade.step(1/60, enabled: false, pressed: false, idle: 1)
         check("changing the typing setting restores visibility", !fade.hiding)
+        for delta: CGFloat in [0.5, 0.25] {
+            let still = fresh()
+            var hidden = TypingFade()
+            for _ in 0..<60 { hidden.step(1/60, enabled: true, pressed: true, idle: still.idle) }
+            let faded = hidden.hiding && hidden.alpha == 0
+            still.step(1/120, at(500 + delta, 500))
+            hidden.step(1/120, enabled: true, pressed: false, idle: still.idle)
+            check("typing wakes on \(delta) pt movement", faded && !hidden.hiding && hidden.alpha > 0)
+        }
+        var handoff = PointerHandoff()
+        func hide(_ arrow: Bool = true, drew: Bool = true, visible: Bool = true,
+                  marked: Bool = true, frame: Bool = true) -> Bool {
+            handoff.shouldHide(arrowRequested: arrow, drew: drew, visible: visible, marked: marked, displayFrame: frame)
+        }
+        check("click cannot prime before display", !hide(frame: false) && !hide() && hide())
+        check("no drawable restores native immediately", !hide(drew: false) && !hide() && hide())
+        check("off Space restores native immediately", !hide(visible: false) && !hide() && hide())
+        check("missing marker prevents hiding", !hide(marked: false) && !hide() && hide())
+        check("native shape or typing keeps native pointer", !hide(false) && !hide() && hide())
         let anim = Animator()
         func rig(_ bones: Bool) -> RigFrame {
             buildRig(anim.pose, style: Style.builtins[0], heading: anim.heading, eyes: anim.eyes, spinner: -1, time: 0, bones: bones)

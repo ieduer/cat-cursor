@@ -245,10 +245,11 @@ final class Renderer {
         return cb
     }
 
-    func draw(_ f: RigFrame, in layer: CAMetalLayer) {
+    func draw(_ f: RigFrame, in layer: CAMetalLayer) -> Bool {
         guard layer.drawableSize.width > 1, let dr = layer.nextDrawable(),
-              let cb = encode(f, to: dr.texture, scale: Float(layer.drawableSize.width) / canvasW) else { return }
+              let cb = encode(f, to: dr.texture, scale: Float(layer.drawableSize.width) / canvasW) else { return false }
         cb.present(dr); cb.commit()
+        return true
     }
 
     /// Still picture. `crop` is in canvas units (origin bottom left).

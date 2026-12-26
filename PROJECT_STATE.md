@@ -1,6 +1,16 @@
 # Cat Cursor on this Mac
 
-## 2026-12-26 09:15 UTC · Mac 1.4.4 (13)
+## 2026-12-26 09:41 UTC · Mac 1.4.5 (14)
+
+Apple Silicon executable SHA-256 `fd7a30a48e0396249a72cee330ff8268b0db5dc98467b31995a01ebb92210031`.
+431 checks passed. The 1.4.4 typing fade stayed hidden after a half-point
+move. The same input now wakes it in the first frame. An AppKit test with
+local notifications exercised display sleep, wake, Space and display changes,
+and confirmed that stopping the overlay returns the system arrow.
+See CF reports/operations/midnight-vitality-1226/REPORT.md for the installed
+app and release readback. Restore v1.4.4 while preserving styles and settings.
+
+## Superseded · 2026-12-26 09:15 UTC · Mac 1.4.4 (13)
 
 Apple Silicon executable SHA-256 `9d73f051ce7c71f9e02547de312dbcda0eb92c2775820f8d153295d8ad0193b2`.
 424 checks passed, including the three buttons during a turn on every

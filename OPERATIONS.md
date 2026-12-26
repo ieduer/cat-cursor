@@ -2,11 +2,27 @@
 
 This is the operating guide for the local macOS branch of ieduer/cat-cursor.
 The repository's [README](README.md) documents installation, controls, builds and settings.
-The macOS 1.4.4 arm64 ZIP, House-Motion.mp4 and SHA256SUMS.txt are distributed through ieduer/cat-cursor Releases.
+The macOS 1.4.5 arm64 ZIP, House-Motion.mp4 and SHA256SUMS.txt are distributed through ieduer/cat-cursor Releases.
 Use the matching source tag and verify the checksum before installation.
-Version v1.4.3 is the preceding arm64 recovery package. Keep application data in place.
+Version v1.4.4 is the preceding arm64 recovery package. Keep application data in place.
 
-## 2026-12-26 09:15 UTC · Mouse presses and houses
+## 2026-12-26 09:41 UTC · Pointer recovery
+
+In 1.4.5 (14) any mouse movement wakes a typing fade, including half a
+point. Only the standard arrow is eligible for replacement. Other shapes
+remain under macOS control. A screen display link keeps sampling while the
+cat view is hidden. The first qualifying display frame primes the handoff.
+A missing drawable, a marker outside the current Space, typing, suspension
+or a stalled display link releases the app's hide. The timer only runs while
+the overlay is on. Screen and session changes restart the display link.
+
+For a live check, let typing fade the overlay and move a fraction of a point.
+Check the mark on an arrow and the native shape in a text field. Check that
+the native cursor returns on disabling the overlay and on quit. Scripted
+mouse playback deliberately leaves the real arrow alone. The guardian
+artwork, motion clip and tap animation are unchanged from 1.4.4.
+
+## Mouse presses and houses
 
 Both AppKit monitors and the display link use the same button counters. A down event
 renders at contact before the next scheduled frame. The display link still polls

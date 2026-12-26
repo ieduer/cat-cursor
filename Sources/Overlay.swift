@@ -67,18 +67,39 @@ struct TypingFade {
     }
 }
 
+/// Wait for a complete display interval with a replacement before hiding.
+/// In particular, a click between two display callbacks cannot prime the next frame.
+struct PointerHandoff {
+    private var primed = false
+
+    mutating func shouldHide(arrowRequested: Bool, drew: Bool, visible: Bool,
+                             marked: Bool, displayFrame: Bool) -> Bool {
+        guard arrowRequested && drew && visible && marked else {
+            primed = false
+            return false
+        }
+        let ready = primed
+        if displayFrame { primed = true }
+        return ready
+    }
+}
+
 final class Overlay: NSObject {
     let follower = Follower()
     private let cat = CatView(frame: .zero)
     private let win = overlayWindow(CGSize(width: 100, height: 100), level: 2001)
     private let dotWin = overlayWindow(CGSize(width: 96, height: 96), level: 2002)
-    private let dot = CALayer(), glyph = CALayer()
+    private let dot = CALayer()
     private var link: CADisplayLink?, before: CFTimeInterval = 0, slow: Double = 0, tick = 0
     private var counts: [UInt32] = [0, 0, 0], keys: UInt32 = 0, fade = TypingFade()
     private var nextMenuCheck: CFTimeInterval = 0
     private var lastFrame: CGRect?, lastDot: CGPoint?
     private var scroll: CGFloat = 0, monitors: [Any] = [], volume: Float?, volumeEvent: Float?, busyUntil: CFTimeInterval = 0, menuOpen = false, observers: [NSObjectProtocol] = []
-    private var arrowSig = "", glyphSig = ""
+    private var arrowSig = "", isArrow = false
+    private var recovery: Timer?
+    private var screenObserver: NSObjectProtocol?
+    private var suspended = false, handoff = PointerHandoff()
+    private var lastDisplayFrame: CFTimeInterval = 0
     let yarn = Yarn(), power = PowerLayer()
     /// Self-test only: replaces the real mouse.
     var script: ((Double) -> MouseSample?)?
@@ -93,7 +114,7 @@ final class Overlay: NSObject {
         dot.bounds = CGRect(x: 0, y: 0, width: 9, height: 9); dot.cornerRadius = 4.5; dot.position = CGPoint(x: 48, y: 48)
         dot.borderWidth = 1.5; dot.borderColor = NSColor.white.cgColor; dot.backgroundColor = NSColor(white: 0.25, alpha: 0.95).cgColor
         dot.shadowOpacity = 0.3; dot.shadowRadius = 1.5; dot.shadowOffset = .zero
-        v.layer!.addSublayer(dot); v.layer!.addSublayer(glyph)
+        v.layer!.addSublayer(dot)
     }
 
     func start() {
@@ -102,6 +123,8 @@ final class Overlay: NSObject {
         fade = TypingFade(); lastFrame = nil; lastDot = nil
         menuOpen = false; nextMenuCheck = 0; scroll = 0; volumeEvent = nil; busyUntil = 0
         dotWin.alphaValue = 0
+        suspended = false; handoff = PointerHandoff(); isArrow = false; lastDisplayFrame = 0
+        cat.isHidden = false; win.alphaValue = CGFloat(model.opacity)
         counts = readCounts(); keys = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
         volume = SystemVolume.read(); arrowSig = Self.signature(NSCursor.arrow)
         follower.jump(to: CGPoint(x: NSEvent.mouseLocation.x + 60, y: NSEvent.mouseLocation.y + 30))
@@ -114,7 +137,7 @@ final class Overlay: NSObject {
             } else if let link = self.link, self.readCounts() != self.counts {
                 // sample() consumes the same counters as the display link. Whichever
                 // arrives first owns this press, even at the 15 Hz nap cadence.
-                self.frame(link)
+                self.advance(link)
             }
         }
         if let g = NSEvent.addGlobalMonitorForEvents(matching: events, handler: input) { monitors.append(g) }
@@ -122,18 +145,65 @@ final class Overlay: NSObject {
         let nc = NSWorkspace.shared.notificationCenter
         observers = [nc.addObserver(forName: NSWorkspace.willLaunchApplicationNotification, object: nil, queue: .main) { [weak self] _ in self?.busyUntil = CACurrentMediaTime() + 12 },
                      nc.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] _ in self?.busyUntil = min(self?.busyUntil ?? 0, CACurrentMediaTime() + 0.8) }]
+        for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.willSleepNotification] {
+            observers.append(nc.addObserver(forName:name,object:nil,queue:.main) { [weak self] _ in
+                self?.suspended = true
+                self?.releaseArrow()
+            })
+        }
+        for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification, NSWorkspace.didWakeNotification, NSWorkspace.activeSpaceDidChangeNotification] {
+            observers.append(nc.addObserver(forName:name,object:nil,queue:.main) { [weak self] _ in
+                self?.resumeDisplay()
+            })
+        }
+        screenObserver = NotificationCenter.default.addObserver(forName:NSApplication.didChangeScreenParametersNotification,object:nil,queue:.main) { [weak self] _ in
+            self?.resumeDisplay()
+        }
+        makeLink()
+        // A screen link may stop entirely when the display sleeps. Balance
+        // only our own hide if it stalls without a workspace notification.
+        let timer = Timer(timeInterval:0.20,repeats:true) { [weak self] _ in
+            guard let self, self.running, !self.suspended, self.lastDisplayFrame > 0,
+                  CACurrentMediaTime()-self.lastDisplayFrame > 0.32 else { return }
+            self.releaseArrow()
+            self.lastDisplayFrame = 0
+            self.makeLink()
+        }
+        timer.tolerance = 0.04
+        RunLoop.main.add(timer,forMode:.common); recovery = timer
+    }
+    private func releaseArrow() {
+        SystemPointer.show()
+        dotWin.alphaValue = 0; handoff = PointerHandoff(); isArrow = false; tick = 0
+        lastDot = nil; lastFrame = nil
+    }
+    private func resumeDisplay() {
+        guard running else { return }
+        releaseArrow()
+        suspended = false; before = 0; slow = 0; tick = 0
+        lastDisplayFrame = 0
+        win.orderFrontRegardless(); dotWin.orderFrontRegardless()
         makeLink()
     }
     func stop() {
         guard running else { return }
-        running = false; link?.invalidate(); link = nil
+        running = false
+        releaseArrow()
+        recovery?.invalidate(); recovery = nil
+        if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
+        screenObserver = nil
+        link?.invalidate(); link = nil
         monitors.forEach(NSEvent.removeMonitor); monitors = []
         observers.forEach(NSWorkspace.shared.notificationCenter.removeObserver); observers = []
-        win.orderOut(nil); dotWin.orderOut(nil); power.hide(); yarn.remove(); SystemPointer.show()
+        win.orderOut(nil); dotWin.orderOut(nil); power.hide(); yarn.remove()
     }
     private func makeLink() {
         link?.invalidate()
-        link = win.displayLink(target: self, selector: #selector(frame(_:)))
+        // A link owned by the transparent window pauses if it is hidden
+        // or falls off the desktop. Keep sampling on the display instead.
+        let screen = win.screen ?? NSScreen.main
+        link = screen?.displayLink(target:self,selector:#selector(frame(_:))) ??
+            win.displayLink(target:self,selector:#selector(frame(_:)))
         link?.add(to: .main, forMode: .common)       // .common keeps the cat alive while menus are open
     }
 
@@ -162,25 +232,22 @@ final class Overlay: NSObject {
             menuOpen = list.contains { ($0[kCGWindowLayer as String] as? Int) == 101 }
             nextMenuCheck = now + 1
         }
-        // Only the arrow is replaced. Text, hand and resize pointers carry meaning, so show those as they are.
-        if model.hidePointer, model.showDot, let c = NSCursor.currentSystem {
-            let sig = Self.signature(c)
-            if sig != glyphSig {
-                glyphSig = sig
-                CATransaction.begin(); CATransaction.setDisableActions(true)
-                if sig == arrowSig { glyph.isHidden = true; dot.isHidden = false }
-                else {
-                    var r = CGRect(origin: .zero, size: c.image.size)
-                    glyph.contents = c.image.cgImage(forProposedRect: &r, context: nil, hints: [.ctm: NSAffineTransform(transform: AffineTransform(scale: 2))])
-                    glyph.frame = CGRect(x: 48 - c.hotSpot.x, y: 48 - (c.image.size.height - c.hotSpot.y), width: c.image.size.width, height: c.image.size.height)
-                    glyph.isHidden = false; dot.isHidden = true
-                }
-                CATransaction.commit()
-            }
-        }
+        identifyArrow()
     }
-
+    private func identifyArrow() {
+        // Never hide the system cursor to display a copy of its image.
+        // Text, resize, hand and unknown cursors remain native.
+        isArrow = NSCursor.currentSystem.map { Self.signature($0) == arrowSig } ?? false
+    }
     @objc private func frame(_ l: CADisplayLink) {
+        guard running, l === link, !suspended else { return }
+        let now = CACurrentMediaTime()
+        if lastDisplayFrame > 0 && now - lastDisplayFrame > 0.32 { releaseArrow() }
+        lastDisplayFrame = now
+        advance(l, displayFrame: true)
+    }
+    private func advance(_ l: CADisplayLink, displayFrame: Bool = false) {
+        guard running, !suspended else { return }
         let now = CACurrentMediaTime(), dt = before == 0 ? 1 / 60.0 : min(0.1, now - before); before = now
         guard dt > 0 else { return }
         tick += 1; slow += dt
@@ -199,14 +266,13 @@ final class Overlay: NSObject {
         // Step aside while typing, like the normal pointer does.
         if script == nil {
             let kc = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
+            let wasHidden = fade.hiding
             if pressed { fade = TypingFade() }
             fade.step(dt, enabled: model.hideTyping, pressed: kc != keys, idle: follower.idle)
+            if (tick == 1 || wasHidden) && !fade.hiding { identifyArrow() }
             keys = kc
         }
-        if model.hidePointer && script == nil && !fade.hiding {
-            if !SystemPointer.hidden || tick % 6 == 0 { SystemPointer.hide() }
-        } else { SystemPointer.show() }
-
+        var drew = false
         if fade.alpha == 0 {
             // Hide the view, not the display-link window, so mouse input still wakes it.
             if !cat.isHidden { cat.isHidden = true; power.hide() }
@@ -224,17 +290,31 @@ final class Overlay: NSObject {
                 lastFrame = frame
             }
             let style = model.current
-            cat.render(follower.anim, style)
+            drew = cat.render(follower.anim, style)
             power.step(dt, style, follower, k: q, alpha: alpha)
         }
 
-        let showDot = model.showDot && model.hidePointer && !fade.hiding && (script != nil || SystemPointer.hidden)
+        let live = script == nil
+        let requested = model.hidePointer && !fade.hiding && (!live || isArrow)
+        let showDot = requested && model.showDot
         if showDot && lastDot != m.p {
-            dotWin.setFrameOrigin(CGPoint(x: m.p.x - 48, y: m.p.y - 48))
+            dotWin.setFrameOrigin(CGPoint(x:m.p.x-48,y:m.p.y-48))
             lastDot = m.p
         }
         let dotAlpha: CGFloat = showDot ? 1 : 0
         if dotWin.alphaValue != dotAlpha { dotWin.alphaValue = dotAlpha }
+        // Commit one visible frame before substituting the system pointer.
+        // A missing Metal drawable, off-Space window or inactive screen
+        // must leave a native arrow at the actual pointer location.
+        let visible = requested && drew && !cat.isHidden && win.alphaValue >= 0.15 &&
+            win.isVisible && win.isOnActiveSpace && win.occlusionState.contains(.visible)
+        let marked = showDot ? (dotWin.isVisible && dotWin.isOnActiveSpace &&
+            dotWin.occlusionState.contains(.visible) && dotWin.frame.contains(m.p)) : win.frame.contains(m.p)
+        let current = lastDisplayFrame > 0 && now - lastDisplayFrame <= 0.32
+        if handoff.shouldHide(arrowRequested: live && requested && current, drew: drew,
+                              visible: visible, marked: marked, displayFrame: displayFrame) {
+            if !SystemPointer.hidden || tick % 6 == 0 { SystemPointer.hide() }
+        } else { SystemPointer.show() }
         yarn.step(dt, pointer: m.p, held: m.left, catDrag: false)
 
         // Napping costs next to nothing: drop the frame rate when little is happening.
