@@ -20,38 +20,6 @@ struct Anatomy {
         parts.append(P4(bend,axis,twist,mask))
     }
 
-    // Follow the point inside the actual paw, bill or rostrum through
-    // its socket, wrist and local twist before placing the contact.
-    func tip(_ house: House, _ right: Bool) -> V3 {
-        let slot: Float, uv: V2
-        switch house {
-        case .chengyi: slot=0; uv=V2(0.954,0.022)
-        case .hongyi: slot=0; uv=V2(0.949,0.261)
-        case .xijing: slot=0; uv=V2(0.957,0.249)
-        case .mingde: slot=4; uv=V2(0.932,0.847)
-        case .gewu: slot=3; uv=V2(0.975,0.876)
-        case .zhishan: slot=3; uv=V2(0.96,0.915)
-        case .zhizhi: slot=3; uv=V2(0.968,0.833)
-        default: slot=3; uv=V2(0.974,0.97)
-        }
-        let matches = stride(from:0,to:parts.count,by:4).filter { parts[$0].w == slot }
-        let i = right ? matches.first! : matches.last!
-        let root = parts[i], socket = parts[i+1], a = parts[i+2], bend = parts[i+3]
-        let u = V2(socket.x,socket.y), dims = V2(socket.z,socket.w)
-        let socketJoint = bend.w>5 && bend.w<6 ? V2(bend.w-5,0.54) : (bend.y<0.5 ? V2(u.x,0.52) : V2(0.5,u.y))
-        let joint = (socketJoint-u)*dims
-        let along = bend.y<0.5 ? uv.y : (bend.y<1.5 ? 1-uv.x : uv.x)
-        let t = bend.w>5 && bend.w<6 ? smooth((along-0.38)/0.32) : smooth((along-0.31)/0.61)
-        func rot(_ v: V2, _ k: Float)->V2 {
-            V2(v.x*cos(k)-v.y*sin(k),v.y*cos(k)+v.x*sin(k))
-        }
-        let pos = rot((uv-u)*dims-joint,t*bend.x)+joint
-        let yz = rot(V2(pos.y,0),a.z+t*bend.z)
-        let xz = rot(V2(pos.x,yz.y),a.y)
-        let xy = rot(V2(xz.x,yz.x),a.x)
-        return V3(root.x+xy.x,root.y+xy.y,root.z+xz.y)
-    }
-
     init(_ house: House, _ p: Pose, _ time: Float, _ beat: Float, _ wind: Float, _ hit: Float, cycle: Float = 0) {
         let wave = sin(beat), wave2 = sin(beat-1.2), awake = 1-p.tuck
         let heave = (34-p.chest.z)*1.6
@@ -64,34 +32,45 @@ struct Anatomy {
         let curl = p.tuck*0.65
         let jaw = min(1,0.13+0.09*sin(time*3.1)+0.3*wind+0.42*hit+0.8*p.mouth)*awake
         if house == .zhizhi {
-            // A swept tube with a varying cross-section, two bends in the
-            // ground plane and a travelling dorsal wave. Each limb is
-            // socketed on a vertebra, never on the projected image.
+            // Integrate directions along the spine. A travelling bend can
+            // uncurl the dragon without pumping the length of its body.
+            let pulse = beat+0.16*sin(beat+0.7)
+            let glide = awake
+            var pos = V3(103+11*wave,-78+14*cos(pulse)+0.28*heave,9*sin(pulse+0.51))
             for i in 0..<48 {
-                let u = Float(i)/47, a = u*6.28, w = sin(u*Float.pi)
-                let travel = beat-7.2*u+0.22*sin(beat-4*u)
-                let drift = sin(travel)
-                // A rising S. Monotone height keeps the moving coils from
-                // pinching each other when the wave reverses at the waist.
-                let x = 99-223*u - (114-13*wind)*sin(a) + (15+22*w+7*wind)*drift
-                let y = -67+190*u+(14+9*u)*cos(travel)+heave*(1-u)*0.36
-                let z = 47*cos(a+0.55)+28*sin(travel+0.87)+19*w*wind
-                spine.append(P4(x,y,z,45+6*sin(u*4)-12*u))
+                let u = Float(i)/47
+                spine.append(P4(pos.x,pos.y,pos.z,37+3*sin(4*u)-14*u*u))
+                let v = (Float(i)+0.5)/47
+                let a = 2*Float.pi*v
+                let travelling = pulse-7.7*v
+                let lift = (0.14*sin(travelling)+0.11*sin(2*pulse-12*v))*glide
+                let slope = 2.42+0.21*wind+1.30*cos(a+0.12)+lift
+                let sweep = 0.57*cos(a+0.32)+0.25*sin(travelling+0.73)*glide
+                pos += V3(cos(slope)*cos(sweep),sin(slope)*cos(sweep),sin(sweep))*11.4
             }
             let end = spine[47], head = spine[0]
-            mount(2,end.x,end.y,end.z,0.94,0.71,211,187,0.86+tail+0.34*sin(beat-1.77),0.29,0.14,23,0.49*sin(beat-2.49),1,0.37*wave)
+            let tipWave = sin(pulse-2.06)*awake
+            mount(2,end.x,end.y,end.z-9,0.93,0.61,185,163,0.54+0.32*tipWave,0.26,0.21*wave,23,
+                  0.49*sin(pulse-2.79),1,0.35*tipWave)
             for j in stride(from: 44, through: 4, by: -6) {
-                let a = spine[j]
-                mount(5,a.x+9,a.y-24,a.z-16,0.95,0.5,185,90,0.23+0.4*sin(beat-Float(j)*0.18),0.21,0.12,9,0.23*wave,1)
+                let a = spine[j], lag = pulse-Float(j)*0.175
+                mount(5,a.x+5,a.y-a.w*0.51,a.z-13,0.95,0.5,126,61,
+                      0.13+0.29*sin(lag),0.29,0.21,8,0.25*sin(lag-0.73),1)
             }
             mount(1,0,0,0,0,0,1,1,0,0,0,-1)
             for side: Float in [-1,1] {
-                let front = spine[side>0 ? 32 : 29], rear = spine[side>0 ? 44 : 41]
+                let front = spine[side>0 ? 14 : 11], rear = spine[side>0 ? 37 : 33]
                 let paw = side>0 ? p.fl : p.fr
-                mount(4,rear.x,rear.y,rear.z+side*27,0.82,0.19,112,108,-0.16+0.29*wave*side,0.09,side*0.24,26,0.18*wave2)
-                mount(3,front.x,front.y,front.z+side*29,0.18,0.18,143,133,0.04+side*0.31*sin(beat+0.6)-(paw.x-13)*0.016-strike,0.1,side*0.28,23,0.36*wave-strike)
+                let reach = sin(pulse-0.65+0.88*side)
+                let follow = sin(pulse-3.8+0.93*side)
+                mount(4,rear.x,rear.y,rear.z+side*30,0.82,0.19,118,115,
+                      -0.09+0.42*follow+0.11*side,0.13,side*0.34,19,0.31*sin(pulse-4.68+side))
+                mount(3,front.x+6,front.y+12,front.z+side*34,0.18,0.18,162,155,
+                      0.16+0.32*reach-(paw.x-13)*0.009-strike,0.11,side*0.39,21,
+                      0.34*sin(pulse-1.51+side)-0.55*strike)
             }
-            mount(0,head.x,head.y-3,head.z,0.58,0.58,311,247,nod+0.14*cos(beat+0.6),0.5*p.headYaw+0.13*wave,0.1,67,0.09*wave,1,0.1*wave,7+jaw)
+            mount(0,head.x,head.y-3,head.z,0.58,0.58,289,230,nod-0.13+0.11*cos(pulse+0.6),
+                  0.5*p.headYaw+0.13*wave,0.10,64,0.11*wave,1,0.12*wave,7+jaw)
         } else if house == .xijing {
             // The wave and streamers are separate illustrations, not fins.
             // Rotate all three attachments with the body. The peduncle
@@ -108,12 +87,13 @@ struct Anatomy {
             func socket(_ x: Float, _ y: Float, _ z: Float, _ angle: Float) -> V3 {
                 V3(27+x*cos(angle)-y*sin(angle), -5+lift+x*sin(angle)+y*cos(angle), z)
             }
-            let peduncle = socket(-123,42,0,pitch+arch*0.89)
             let dorsal = socket(-23,-48,0,pitch)
-            mount(1,peduncle.x,peduncle.y,peduncle.z,0.91,0.119,219,211,
-                  0.57+pitch+arch+0.37*flukes,0.13,roll,28,0.46*flukes,0,0.36*cos(stroke-1.51),2)
+            // Same origin, pitch, roll and curvature as the torso. The
+            // stalk is part of the torso mesh. Only the paired blades flex.
+            mount(1,27,-5+lift,0,0.36,0.615,235,202,
+                  pitch,0,roll,14,arch,0.50*flukes,0.26*cos(stroke-1.51),2)
             mount(2,dorsal.x,dorsal.y,0,0.62,0.91,147,100,pitch-0.13,0.09,roll,14)
-            mount(0,27,-5+lift,0,0.5,0.5,351,176+breathing*0.28,pitch,0,roll,76,arch,1,0.10*wave,1)
+            mount(0,27,-5+lift,0,0.5,0.5,351,176+breathing*0.28,pitch,0,roll,76,arch,1,0,1)
             for side: Float in [-1,1] {
                 let paddle = sin(stroke-0.88+side*0.46)*power
                 let fin = socket(46,31-side*roll*47,side*49,pitch)
@@ -271,7 +251,7 @@ let anatomyVertex = """
         float3 nearAxis = cross(up,tangent);
         float arc = (uv.y-.5)*3.14159265;
         local = ring.xyz + ring.w*(up*sin(arc)+nearAxis*side*cos(arc));
-        st = float2(.075+.85*abs(fract(uv.x*3.5)*2.-1.),.47-.44*sin(arc));
+        st = float2(.19+.62*abs(fract(uv.x*4.5)*2.-1.),.47-.44*sin(arc));
     } else {
         // Two meeting skins enclose each bone. The body, leg, plume and
         // flight feather each have their own independently sampled radius.
@@ -279,14 +259,6 @@ let anatomyVertex = """
         float boundary=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
         float radius=r*smoothstep(.10,.57,r)*smoothstep(0.,.035,boundary);
         float3 q = float3((uv-socket.xy)*socket.zw,angle.w*side*radius);
-        if(flex.w==1.){
-            // Taper the last third of the torso around its centreline.
-            // Both sides overlap the root of the stock through the kick.
-            float taper=1.-smoothstep(.025,.27,uv.x);
-            float axis=(.86-.72*uv.x-socket.y)*socket.w;
-            q.y=mix(q.y,axis,.41*taper);
-            q.z*=1.-.39*taper;
-        }
         if(slot==0 && flex.w>=7.){
             // Art-space jaw pivots below each painted cheek. Keep the eye,
             // whiskers and upper muzzle on the cranium.
@@ -309,7 +281,7 @@ let anatomyVertex = """
         // bridge of the nose. Parameterise that patch by cheek depth so
         // the iris remains visible on either side of the muzzle.
         if(slot==0){
-            float facing=1.-smoothstep(.025,.63,abs(cos(rot.x-angle.y+.51*curl*(1.-hit))));
+            float facing=1.-smoothstep(.025,.63,abs(cos(rot.x-angle.y+.51*curl)));
             float cheek=smoothstep(-.145,-.015,uv.x-eye.x);
             float brow=1.-smoothstep(.046,.15,abs(uv.y-eye.y));
             float temple=eye.x+(.53-radius)*.25;
@@ -337,7 +309,38 @@ let anatomyVertex = """
                 }
             }
         }
-        if(flex.w==4.){
+        if(flex.w==1. || flex.w==2.){
+            // A single tapered section from saddle to fluke notch.
+            // Both tail and body evaluate the same distal frame before
+            // turning, so neither banking nor braking opens a gap.
+            float2 endPoint=float2(-241.,54.);
+            if(flex.w==1.){
+                float u=clamp(uv.x/.41,0.,1.);
+                float t=1.-u;
+                float envelope=u*u*(3.-2.*u);
+                float width=.18+.82*envelope;
+                float middle=.75-.24*(1.-t*t);
+                float arc=(uv.y-.505)/.406;
+                float inset=.19+.21*envelope;
+                float2 paintST=float2(.104+.306*u*u,middle+arc*inset);
+                float join=smoothstep(.61,1.,u);
+                st=mix(paintST,st,join);
+                float3 stalk=float3(mix(endPoint.x,-31.,u),
+                           endPoint.y*t*t+arc*70.*width,
+                           side*68.*width*sqrt(max(0.,1.-arc*arc)));
+                q=mix(stalk,q,join);
+                q.xy=turn(q.xy,flex.x*t*t*(3.-2.*t));
+            }else{
+                float span=q.x*.94+q.y*.341;
+                float aft=q.y*.94-q.x*.341;
+                float2 spread=turn(float2(span,q.z),0.85+flex.z);
+                q=float3(-aft,spread.x,spread.y);
+                q.xy=turn(q.xy,flex.y)+endPoint;
+                q.xy=turn(q.xy,flex.x);
+            }
+            q.yz=turn(q.yz,angle.z);
+            q.xy=turn(q.xy,angle.x);
+        }else if(flex.w==4.){
             // Resolve each wing in a shoulder frame: span along the long
             // feather shafts, chord toward the leading edge, then thickness.
             float wing=angle.x;
@@ -365,13 +368,6 @@ let anatomyVertex = """
             t=smoothstep(.38,.70,dist);
         }
         hinge *= socket.zw;
-        if(flex.w==2.){
-            // Both flukes pivot at their shared notch, turning out of
-            // the plane as the tip yields to water pressure.
-            hinge=(float2(.36,.59)-socket.xy)*socket.zw;
-            t=smoothstep(.49,.84,uv.y);
-            q.xz=turn(q.xz-float2(hinge.x,0.),.69*t)+float2(hinge.x,0.);
-        }
         q.xy = turn(q.xy-hinge,t*flex.x)+hinge;
         q.yz = turn(q.yz,angle.z+t*flex.z);
         q.xz = turn(q.xz,angle.y);
@@ -384,13 +380,22 @@ let anatomyVertex = """
     // Turn the mounts with the torso. Yaw the skull about the neck and
     // let the tail follow, without shearing the legs or reversing depth.
     float3 p = local;
+    // Interpolate the three delayed spring states in body space. Adjacent
+    // joints share the same deformation field and the feet stay planted.
+    float front=smoothstep(-185.,165.,p.x);
+    float strain=mix(softness.z,softness.x,front);
+    float settle=4.*front*(1.-front)*softness.y;
+    float support=1.-smoothstep(75.,161.,p.y);
+    p.x+=support*(p.x*strain+.31*p.y*settle);
+    p.y+=support*((49.-p.y)*(.61*strain+settle)+45.*(softness.z-softness.x));
+    p.z*=1.-support*.36*strain;
     p.y = -p.y*(1.+squash);
-    float lead = curl*(1.-hit);
+    float lead = curl;
     float turnWeight = angle.w < 0. ? bone[base+id%48].x : root.x;
     float bend = (smoothstep(-147.,151.,turnWeight)-.5)*lead*.64;
     float2 mount = angle.w < 0. ? p.xz : root.xz;
     float2 offset = p.xz-mount;
-    float look = slot==0 ? .51*lead : (slot==2 ? -.23*lead : 0.);
+    float look = slot==0 && flex.w!=1. ? .51*lead : (slot==2 ? -.23*lead : 0.);
     p.xz = turn(mount,-rot.x-bend)+turn(offset,-rot.x-bend-look);
     p.yz = turn(p.yz,rot.y);
     p.xy = turn(p.xy,rot.z);

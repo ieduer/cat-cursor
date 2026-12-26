@@ -174,6 +174,7 @@ enum SelfTest {
             let braking = Animator()
             braking.house = house
             braking.play(.run)
+            let coasting = SurfaceMotion()
             var deflections: [Float] = []
             for i in 0..<60 {
                 braking.push = i < 15 ? 1 : (i < 32 ? -1 : 0)
@@ -185,10 +186,15 @@ enum SelfTest {
                 }
                 let local = frame(true), live = frame(false)
                 let face = (0..<body.count).first { body.parts[$0*4].w == 0 }!*4
-                deflections.append(live.anatomy.parts[face+2].x - local.anatomy.parts[face+2].x)
+                // An orca's torso and stock must never rotate separately.
+                // Its acceleration travels through the shared deformation.
+                var reference = local
+                coasting.project(&reference,facing:0,time:braking.time,act:.run,acceleration:0)
+                deflections.append(house == .xijing ? live.contact.x-reference.contact.x :
+                    live.anatomy.parts[face+2].x - local.anatomy.parts[face+2].x)
             }
             check("launch and brake settle independently " + style.name,
-                  deflections[14]>0.07 && deflections[31] < -0.07 && abs(deflections[59]) < 0.001)
+                  deflections[14]>0.07 && deflections[31] < -0.07 && abs(deflections[59]) < 0.001,"\(deflections[14]) \(deflections[31]) \(deflections[59])")
             let continuity = Animator()
             continuity.house = house
             var previous: Float = 0, continuous = true
@@ -223,33 +229,63 @@ enum SelfTest {
                       middle && settled && peak < 23*dt,"peak \(peak)")
                 check("roll inertia and exposure bridge \(fps) " + style.name, rollExit > 1 && bridge)
             }
-            // Press while passing the camera, including a repeated press.
-            // Project the contact independently from the final pose.
+            // The press marker must land at the real click without teleporting
+            // the animal, even when the pointer outruns a turn.
             for tap: Act in [.leftPaw,.rightPaw,.bothPaws] {
-                let a = Animator()
+                let rider = fresh(), a = rider.anim
                 a.house = house
-                var oldYaw: Float = 0, error: Float = 0, jump: Float = 0
-                for i in 0..<35 {
-                    a.heading = i<6 ? 0 : -.pi
-                    if i==12 || i==30 { a.play(tap,restart:true) }
-                    a.step(1.0/60)
+                var prior: PaintedPose?, peak: Float = 0, error: Float = 0
+                var continuous = true
+                for i in 0..<55 {
+                    let pressed = i==15 || i==23 || i==42
+                    let x: CGFloat = i<15 ? 500 : (i<42 ? 710 : 480)
+                    var m = at(x,500)
+                    if pressed {
+                        if tap == .leftPaw { m.leftClicks = 1 }
+                        if tap == .rightPaw { m.rightClicks = 1 }
+                        if tap == .bothPaws { m.otherClicks = 1 }
+                    }
+                    let was = rider.pos
+                    rider.step(1/60,m)
                     let f = buildRig(a.pose,style:style,heading:a.heading,eyes:a.eyes,
                                      spinner:-1,time:a.time,wind:a.wind,strike:a.strike,animation:a)
-                    let v = f.painted!, r = v.rotation
-                    if i>0 { jump = max(jump,abs(wrapAngle(r.x-oldYaw))) }
-                    oldYaw = r.x
-                    if i==12 || i==30 {
-                        let tip = v.anatomy.tip(house,tap == .rightPaw)*v.cell.w/597
-                        let x = tip.x*cos(r.x)+tip.z*sin(r.x)
-                        let y = -tip.y*(1+v.pivot.x)
-                        let z = tip.z*cos(r.x)-tip.x*sin(r.x)
-                        let b = y*cos(r.y)-z*sin(r.y)
-                        let k = 420/(420-y*sin(r.y)-z*cos(r.y))
-                        let point = V2(v.cell.y+k*(x*cos(r.z)-b*sin(r.z)),v.cell.z+k*(x*sin(r.z)+b*cos(r.z)))
-                        error = max(error,simd_distance(point,f.paw))
+                    let v = f.painted!
+                    if let old = prior {
+                        let dx = v.cell.y-old.cell.y, dy = v.cell.z-old.cell.z
+                        peak = max(peak,hypot(dx,dy))
+                        continuous = continuous && abs(wrapAngle(v.rotation.x-old.rotation.x))<0.4
+                            && abs(v.rotation.y-old.rotation.y)<0.13 && abs(v.rotation.z-old.rotation.z)<0.18
+                    }
+                    if pressed {
+                        let point = (f.paw-originU)*Float(rider.size)
+                        error = max(error,simd_distance(point,V2(Float(x-rider.pos.x),Float(500-rider.pos.y))))
+                        continuous = continuous && a.act==tap && a.strike==1 &&
+                            hypot(rider.pos.x-was.x,rider.pos.y-was.y)<45
+                    }
+                    prior = v
+                }
+                check("continuous press " + style.name + tap.rawValue,continuous && peak<6 && error<0.002,
+                      "point \(error) peak \(peak)")
+            }
+            if house == .zhizhi {
+                var worst: Float = 0
+                for i in 0..<72 {
+                    let b = Anatomy(house,Pose(),0,Float(i)*0.1,Float(i%2),0)
+                    for j in 1..<48 {
+                        let d = b.spine[j]-b.spine[j-1]
+                        worst = max(worst,abs(simd_length(V3(d.x,d.y,d.z))-11.4))
                     }
                 }
-                check("turning contact " + style.name + tap.rawValue,error<0.002 && jump<0.4,"point \(error) yaw \(jump)")
+                check("dragon keeps equal spacing throughout the stride",worst<0.001)
+            }
+            if house == .xijing {
+                var joined = true
+                for i in 0..<72 {
+                    let b = Anatomy(house,Pose(),0,Float(i)*0.1,Float(i%2),0).parts
+                    joined = joined && b[0].x==b[8].x && b[0].y==b[8].y && b[0].z==b[8].z &&
+                             b[2].x==b[10].x && b[2].z==b[10].z && b[3].x==b[11].x
+                }
+                check("orca stock and flukes share the same coordinate frame",joined)
             }
             var strokes = Set<Int>()
             for act in Act.allCases {

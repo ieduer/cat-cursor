@@ -17,6 +17,7 @@ vertex V shell(uint idx [[vertex_id]], uint inst [[instance_id]], constant Frame
     float2 uv=float2(id%48,id/48)/47;
     float4 rot=f.rotation,cell=f.cell;
     float2 eye=f.joints.zw;
+    float3 softness=f.contact.xyw;
     float curl=f.sweep.x,squash=f.pivot.x,hit=f.contact.z;
     \(anatomyVertex.replacingOccurrences(of:"thickness(",with:"radiusMap(volume,"))
     V v;
@@ -29,7 +30,7 @@ vertex V shell(uint idx [[vertex_id]], uint inst [[instance_id]], constant Frame
 }
 fragment float4 paint(V v [[stage_in]], constant Frame &f [[buffer(0)]],texture2d<float> art [[texture(0)]]) {
     constexpr sampler tex(filter::linear,mip_filter::linear,address::clamp_to_edge);
-    if((v.mask==1 && v.st.x>.86 && v.st.y>.62)||(v.mask==2 && v.st.x<.14 && v.st.y<.56)) discard_fragment();
+    if((v.mask==1 && v.st.x>.86 && v.st.y>.62)||(v.mask==2 && (v.st.y<.46 || (v.st.y<.57 && v.st.x>.42)))) discard_fragment();
     float4 c=art.sample(tex,v.uv);
     float shut=1.-saturate(f.ripple.y);
     if (dot(v.lid,v.lid)<1.) {

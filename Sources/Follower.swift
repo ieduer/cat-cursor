@@ -85,14 +85,14 @@ final class Follower {
         var speed: CGFloat = 0
         // Busy spinning or purring: stay put, but glide along if the pointer leaves.
         let pullIn = locked ? max(0, 1 - 90 / max(err, 1)) : 1
-        if m.leftClicks + m.rightClicks + m.otherClicks > 0 {
+        if anim.house == nil && m.leftClicks + m.rightClicks + m.otherClicks > 0 {
             // Place the paw on the new target even if the last movement outran the body.
             pos = goal
             velocity = 0; glide = .zero
         } else if anim.house != nil {
             // A critically damped body follows the paw. Keep velocity on
             // reversals and release it smoothly when the target stops.
-            let rate: CGFloat = m.left ? 43 : 23
+            let rate: CGFloat = dragging ? 43 : 23
             let h = CGFloat(dt), decay = exp(-rate*h)
             func advance(_ delta: CGFloat, _ v: inout CGFloat) -> CGFloat {
                 let gap = delta*pullIn, b = v-rate*gap
@@ -107,6 +107,9 @@ final class Follower {
             pos.x += ex * f; pos.y += ey * f
             speed = err * f / CGFloat(dt)
         }
+        if anim.house != nil {
+            anim.tapPoint = originU + V2(Float((m.p.x-pos.x)/k),Float((m.p.y-pos.y)/k))
+        } else { anim.tapPoint = nil }
         let unit = speed / k   // rig units per second
         let push = (Double(unit) - velocity) * (1 - exp(-9 * dt)); velocity += push
         anim.push = max(-1, min(1, Float(push / dt) / 2200))

@@ -27,12 +27,26 @@ struct Response {
     }
 }
 
+// Damped elastic displacement with an analytic solution. Keep momentum
+// across a second press, even if it interrupts the first rebound.
+struct YieldMotion {
+    var x: Float = 0, v: Float = 0
+    mutating func step(_ goal: Float, _ dt: Float, _ rate: Float) {
+        let d = rate*0.68, w = rate*0.733212
+        let a = x-goal, b = (v+d*a)/w
+        let decay = exp(-d*dt), c = cos(w*dt), s = sin(w*dt)
+        x = goal+decay*(a*c+b*s)
+        v = decay*(v*c-(w*a+d*b)*s)
+    }
+}
+
 // State belongs to an animator, never to a shared material or renderer.
 final class SurfaceMotion {
     private var yaw = Response(), roll = Response(), height = Response(), lateral = Response()
-    private var last: Float = -1
+    private var last: Float = -1, tilt = Response(), press = Response()
     private var source: Float = 0, previous: Float = 0, remaining: Float = 0
     private var lag: Float = 0, drive = Response(), trailing = Response()
+    private var front = YieldMotion(), waist = YieldMotion(), end = YieldMotion()
     private var lastBody: Anatomy?, outgoing: Anatomy?
     func reset() { last = -1 }
 
@@ -50,11 +64,15 @@ final class SurfaceMotion {
         if first {
             yaw = Response(x:wrapAngle(target)); roll = Response(x:p.rotation.z*side)
             height = Response(x:p.cell.z); lateral = Response(x:p.cell.y)
+            tilt = Response(x:p.rotation.y); press = Response()
             lag = 0; remaining = 0; outgoing = nil; drive = Response(); trailing = Response()
+            front = YieldMotion(); waist = YieldMotion(); end = YieldMotion()
         } else {
             yaw.approach(target,rate:rate,dt:dt,angular:true)
             roll.approach(p.rotation.z*(act == .roll ? (side < 0 ? -1 : 1) : side),rate:act == .roll ? 33 : 19,dt:dt,angular:true)
             height.approach(p.cell.z,rate:34,dt:dt)
+            tilt.approach(p.rotation.y,rate:21,dt:dt)
+            press.approach(p.contact.z,rate:32,dt:dt)
             lateral.approach(p.cell.y,rate:31,dt:dt)
             lag += (yaw.v-lag)*(1-exp(-7*dt))
             drive.approach(acceleration,rate:25,dt:dt)
@@ -68,6 +86,11 @@ final class SurfaceMotion {
         }
         let bank = max(-1,min(1,yaw.v/12))
         let profile = max(-1,min(1,cos(yaw.x)/0.78))
+        let lengthen = 0.128*drive.x-0.095*p.contact.z-0.045*abs(bank)
+        front.step(lengthen,dt,28)
+        waist.step(0.114*p.contact.z-0.38*front.x,dt,24)
+        end.step(front.x,dt,p.house == .zhizhi ? 11 : 16)
+        p.contact.x = front.x; p.contact.y = waist.x; p.contact.w = end.x
         p.rotation.x = yaw.x
         p.rotation.w = profile
         p.curl = (0.74*bank+0.26*max(-1,min(1,lag/8)))*(1-0.74*profile*profile)
@@ -79,7 +102,7 @@ final class SurfaceMotion {
         p.bend.x += 6*bank
         p.bend.w -= min(7,max(-7,lag*0.6))
         p.previous = previous; p.dissolve = smooth(remaining)
-        if let from = outgoing, remaining > 0, p.contact.z == 0 {
+        if let from = outgoing, remaining > 0 {
             let k = p.dissolve*remaining
             for i in p.anatomy.parts.indices {
                 p.anatomy.parts[i] += (from.parts[i]-p.anatomy.parts[i])*k
@@ -90,13 +113,13 @@ final class SurfaceMotion {
         }
         // Load the shoulders on braking. Tail and wing tips keep moving
         // after the weight settles. Leave planted paws and taps untouched.
-        let free = 1-p.contact.z
+        let free = 1-press.x
         let load = drive.x*free, drag = (drive.x-trailing.x)*free
         let swimming = p.house == .xijing, flying = p.house.winged
         for i in stride(from: 0, to: p.anatomy.parts.count, by: 4) {
             let slot = Int(p.anatomy.parts[i].w)
             if slot == 0 {
-                p.anatomy.parts[i+2].x += (swimming ? 0.12 : 0.08)*load
+                p.anatomy.parts[i+2].x += (swimming ? 0 : 0.08)*load
                 if !swimming {
                     p.anatomy.parts[i].x += 7*drag
                     p.anatomy.parts[i].y += 10*load
@@ -104,32 +127,17 @@ final class SurfaceMotion {
             } else if flying && (slot == 1 || slot == 2) {
                 p.anatomy.parts[i+3].x -= 0.32*drag
                 p.anatomy.parts[i+2].y += 0.11*load
-            } else if slot == (swimming ? 1 : flying ? 3 : 2) {
+            } else if !swimming && slot == (flying ? 3 : 2) {
                 p.anatomy.parts[i+3].x += 0.39*drag
                 p.anatomy.parts[i+2].x += 0.16*load
             }
         }
-        if p.contact.z > 0 {
-            // A bird can dive towards the viewer. Distribute the dip
-            // between pitch and roll as the bill crosses the camera.
-            let dive: Float = p.house.winged ? 1.17 : (p.house == .xijing ? 0.81 : (p.house == .zhizhi ? 0.34 : 0))
-            let weight = p.contact.z
-            let front = -sin(yaw.x)
-            p.rotation.y = mix(p.rotation.y,dive*front,weight)
-            p.rotation.z = mix(p.rotation.z,-max(0.13,dive)*cos(yaw.x),weight)
-            roll.x = p.rotation.z
-            let dx = p.contact.x, dy = p.contact.y, dz = p.contact.w
-            let along = dx*cos(yaw.x)+dz*sin(yaw.x)
-            let depth = dz*cos(yaw.x)-dx*sin(yaw.x)
-            let vertical = dy*cos(p.rotation.y)-depth*sin(p.rotation.y)
-            let perspective = 420/(420-dy*sin(p.rotation.y)-depth*cos(p.rotation.y))
-            let x = perspective*(along*cos(p.rotation.z)-vertical*sin(p.rotation.z))
-            let y = perspective*(along*sin(p.rotation.z)+vertical*cos(p.rotation.z))
-            p.cell.y = mix(p.cell.y,120+33*cos(facing)-x,p.contact.z)
-            p.cell.z = mix(p.cell.z,58+14*sin(facing)-y,p.contact.z)
-            // Start a drag or release from the last planted position.
-            lateral.x = p.cell.y; height.x = p.cell.z
-        }
+        // The click belongs to the pointer. Do not solve for a body
+        // translation or a forced nose dive, even during a reversal.
+        p.rotation.y = tilt.x
+        let nod: Float = swimming ? 0.12 : (flying ? 0.16 : 0.045)
+        p.rotation.z -= (nod*press.x+(swimming ? 0.10*load : 0))*profile
+        p.cell.z -= (flying ? 6 : 3)*press.x
         lastBody = p.anatomy
         source = p.cell.x
         last = time
@@ -239,7 +247,7 @@ extension House {
         let side = clamp01((p.fr.x-p.fl.x)/12+0.5)
         let tap = (act == .leftPaw || act == .rightPaw || act == .bothPaws) ? hit : 0
         let size: Float = self == .zhizhi ? 166 : (winged ? 150 : 157)
-        let scale = size*(1-0.13*tuck-(winged || self == .xijing ? 0.11 : 0.055)*tap)
+        let scale = size*(1-0.13*tuck)
         let bob = (p.chest.z-34)*0.23 + p.lift*0.56 + sin(time*2.1)*1.4
         let rise = (airborne ? 6 : 0) + bob + 3*wind - 12*tuck + (airborne ? 4.5 : 1.5)*lift + 4*abs(gait)
         let ground = !airborne && self != .zhizhi
@@ -249,14 +257,7 @@ extension House {
         var x: Float = 120 + sign*(8*sin(arc)+1.7*tailBeat-3*wind)
         var y: Float = floor + 3*(1-cos(arc))
         let anatomy = Anatomy(self,p,time,beat,wind,hit,cycle:actor?.phase ?? 0)
-        var contact = P4.zero
-        if tap > 0 {
-            let tip = anatomy.tip(self,act == .rightPaw)
-            let squash = 0.17*p.squash-0.08*tuck
-            let dx = tip.x*scale/597, dy = -tip.y*(1+squash)*scale/597
-            let dz = tip.z*scale/597
-            contact = P4(dx,dy,tap,dz)
-        }
+        let contact = P4(0,0,tap,0)
         let flap = sin(beat)
         let wing: Float = winged ? 8*flap : (self == .xijing ? 4*flap : 0)
         let near = (p.fl.z-p.fr.z)*0.21 + (0.5-side)*tap*10
@@ -293,7 +294,7 @@ extension House {
         }
         f.head = anchor(anchors.x,anchors.y)
         f.earTop = V2(f.head.x,y+scale*0.34)
-        f.paw = V2(120+33*cos(facing),58+14*sin(facing))
+        f.paw = actor?.tapPoint ?? V2(120+33*cos(facing),58+14*sin(facing))
         if bones {
             let chest = anchor(anchors.z,anchors.w), hip = anchor(0.36,0.61)
             f.bones = [[anchor(0.12,0.56),hip,chest,f.head],

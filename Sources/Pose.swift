@@ -87,6 +87,7 @@ final class Animator {
     var push: Float = 0
     var house: House? { didSet { if house != oldValue { surface.reset() } } }
     let surface = SurfaceMotion()
+    var tapPoint: V2?
     var exportLocalTracks = false
     var exportCycle: Float? // phase-locked loops for the offline web exporter
     private(set) var paintPhase: Float = 0
@@ -123,9 +124,11 @@ final class Animator {
         if a == .leftPaw || a == .rightPaw || a == .bothPaws {
             t = 0.10
             strike = 1
-            let contact = target()
-            pose.fl = contact.fl; pose.fr = contact.fr
-            motion.fl = .zero; motion.fr = .zero
+            if house == nil {
+                let contact = target()
+                pose.fl = contact.fl; pose.fr = contact.fr
+                motion.fl = .zero; motion.fr = .zero
+            }
         }
     }
     func snap() { pose = target(); motion = Pose.still }

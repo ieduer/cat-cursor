@@ -301,6 +301,12 @@ final class Overlay: NSObject {
             dotWin.setFrameOrigin(CGPoint(x:m.p.x-48,y:m.p.y-48))
             lastDot = m.p
         }
+        if showDot && pressed && model.current.house != nil {
+            let pulse = CAKeyframeAnimation(keyPath:"transform.scale")
+            pulse.values = [1,1.55,1]; pulse.keyTimes = [0,0.32,1]
+            pulse.duration = 0.17
+            dot.add(pulse, forKey:"press")
+        }
         let dotAlpha: CGFloat = showDot ? 1 : 0
         if dotWin.alphaValue != dotAlpha { dotWin.alphaValue = dotAlpha }
         // Commit one visible frame before substituting the system pointer.

@@ -1,6 +1,15 @@
 # Cat Cursor on this Mac
 
-## 2026-12-26 09:56 UTC · Mac 1.4.6 (15)
+## 2026-12-26 10:07 UTC · Mac 1.4.7 (16)
+
+Apple Silicon executable SHA-256 `45a9363ee322ffcddeb7996ef18e9731948e3f9ee479b2d814a4ca4176741233`.
+443 checks passed, including repeated taps during a turn on all nine guardians,
+the orca fluke joint and dragon segment spacing. The click mark owns immediate
+contact while the animal yields and recovers. The movement reel shows the new
+motion. Restore v1.4.6 with the user's settings unchanged. Acceptance evidence
+is in CF reports/operations/midnight-vitality-1226/tap.
+
+## Superseded · 2026-12-26 09:56 UTC · Mac 1.4.6 (15)
 
 Apple Silicon executable SHA-256 `3de148c221898ad61cde0428e9e56ff2d57e17a11c5ffd4d4bfc8378fd3e5347`.
 441 logic checks passed. The nine guardians and Midnight each began both

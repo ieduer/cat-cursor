@@ -7,7 +7,7 @@ Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fo
 
 ![Characters running and talking](docs/demo.gif)
 
-**[Download for Mac](https://github.com/ieduer/cat-cursor/releases/download/v1.4.6/Cat-Cursor-Mac-arm64.zip)** · macOS 14 or later, Apple Silicon. Ad hoc signed, without Apple notarization.
+**[Download for Mac](https://github.com/ieduer/cat-cursor/releases/download/v1.4.7/Cat-Cursor-Mac-arm64.zip)** · macOS 14 or later, Apple Silicon. Ad hoc signed, without Apple notarization.
 
 **[Download for Windows](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11, new and a little less tested
 
@@ -46,7 +46,7 @@ The Mac build uses the [original 九院爭鋒 component paintings](https://githu
 
 The lion, wolf, deer and unicorn plant and lift their feet as the cursor travels. The hummingbird beats its wings faster than the eagle and phoenix. The orca drives its flukes from its spine. The neck leads each turn. Interrupted rolls retain angular momentum. All 16 actions are available. The three mouse buttons strike on the first frame. The first three views below hold the same pose at different angles.
 
-[Watch the nine guardians move](https://github.com/ieduer/cat-cursor/releases/download/v1.4.6/House-Motion.mp4) · 10 seconds, 60 fps, silent
+[Watch the nine guardians move](https://github.com/ieduer/cat-cursor/releases/download/v1.4.7/House-Motion.mp4) · 10 seconds, 60 fps, silent
 
 ![Three views of one exposure, movement and tap views](docs/houses.png)
 

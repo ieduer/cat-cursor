@@ -2,11 +2,20 @@
 
 This is the operating guide for the local macOS branch of ieduer/cat-cursor.
 The repository's [README](README.md) documents installation, controls, builds and settings.
-The macOS 1.4.6 arm64 ZIP, House-Motion.mp4 and SHA256SUMS.txt are distributed through ieduer/cat-cursor Releases.
+The macOS 1.4.7 arm64 ZIP, House-Motion.mp4 and SHA256SUMS.txt are distributed through ieduer/cat-cursor Releases.
 Use the matching source tag and verify the checksum before installation.
-Version v1.4.5 is the preceding arm64 recovery package. Keep application data in place.
+Version v1.4.6 is the preceding arm64 recovery package. Keep application data in place.
 
-## 2026-12-26 09:56 UTC · Guardian movement
+## 2026-12-26 10:07 UTC · Guardian movement
+
+In 1.4.7 the dot and the effect register the actual press immediately.
+The guardian keeps its path and velocity. Its claws, head or wings respond
+locally without forcing the animal onto the target. Midnight still lands a paw
+on the precise point. Front, midsection and tail respond in sequence through
+damped springs. The orca stock extends continuously from the saddle to the
+shared fluke notch. The dragon advances by integrating directions over 47
+equal segments. Inspect an entire turn and repeated taps with each button.
+The web exporter must retain these material masks and response channels.
 
 Version 1.4.6 uses separate damped acceleration and follow-through for
 shoulders, tails and wings. A continuous angular target replaces the shoulder
@@ -63,7 +72,7 @@ exporter uses exportLocalTracks to sample joints for the same shader.
 The ground gait converts follower travel into phase and solves the knee
 from the planted toe. Wing strokes use the shoulder frame and a separate
 wrist. The jaw and eye positions refer to the original six rectangles.
-SurfaceMotion projects the tap after turning. Keep its order in sync with
+SurfaceMotion keeps the click mark independent of body motion. Keep it in sync with
 the web renderer. The web exporter can set exportCycle for a closed loop.
 The desktop overlay still uses live springs. The UI self-test needs an
 unlocked display and no other running copy with the same bundle identifier.
