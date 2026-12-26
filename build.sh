@@ -43,14 +43,16 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIconFile</key><string>Cat</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.4.3</string>
-    <key>CFBundleVersion</key><string>11</string>
+    <key>CFBundleVersion</key><string>12</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
 PLIST
-cp -R Sounds Beasts "$APP/Contents/Resources/"
+cp -R Sounds "$APP/Contents/Resources/"
+mkdir "$APP/Contents/Resources/Beasts"
+cp Beasts/*-icon.webp Beasts/*-skin.webp Beasts/*.mesh "$APP/Contents/Resources/Beasts/"
 codesign --force --deep --sign - -r='designated => identifier "local.catcursor"' "$APP"
 codesign --verify --deep --strict "$APP"
 [[ "$mode" == --local ]] && { echo "Built: $APP"; exit 0; }

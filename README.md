@@ -42,9 +42,9 @@ It also has a ball of yarn you can throw around the screen (in the same menu).
 
 Open **Customize → Styles** and scroll past Emoji. The rows below Midnight show 格物雄獅、致知龍、誠意蜂鳥、正心鹿、明德蒼鷹、至善北極狼、新民獨角獸、熙敬虎鯨、弘毅鳳凰.
 
-The Mac build carries the full painted sequences from [九院爭鋒](https://github.com/ieduer/bdfz-beasts/tree/4017186/public/cels). Each guardian has 144 transparent paintings. Metal projects each one onto a two-sided relief mesh. The silhouette determines thickness, while the head, wings, feet and tail respond to Midnight’s motion springs. Drag the preview to change the viewing angle. The opposite direction uses the mirrored painting. The original artwork supplies a profile view, so a separately painted back is unavailable.
+The Mac build uses the [original 九院爭鋒 component paintings](https://github.com/ieduer/bdfz-beasts/tree/4017186/public/motion). The head, wings, fins, paws and tails have separate sockets and volumes. The dragon coils around a spine of 48 rings. Metal applies perspective, occlusion and light to the moving surfaces. Each part shares its painted texture on both sides. Drag the preview to turn the model.
 
-The latest build follows the movement of paint between adjacent frames. Walking, running and stopping share one continuous cycle. On a reversal the neck leads the body through a curved turn. The wings bank and the tail follows. Interrupted rolls retain angular momentum, and adjacent actions blend over 180 ms. All 16 actions are available. Left, right and middle clicks start at three different contact frames. There is no added outline by default. The first three views below hold the same painting while the camera turns.
+Walking, running and stopping share continuous motion. The neck leads each turn. Interrupted rolls retain angular momentum. All 16 actions are available. The three mouse buttons strike on the first frame. The first three views below hold the same pose at different angles.
 
 [Watch the nine guardians move](https://github.com/ieduer/cat-cursor/releases/download/v1.4.3/House-Motion.mp4) · 10 seconds, 60 fps, silent
 

@@ -1,6 +1,15 @@
 # Cat Cursor on this Mac
 
-## 2026-12-26 07:58 UTC · Mac 1.4.3 (11)
+## 2026-12-26 08:08 UTC · Mac 1.4.3 (12)
+
+Apple Silicon executable SHA-256 `e85405142afb849f36448fa54018bac4a2bb2332e6a7297222176d415c97ef70`.
+397 checks passed including 144 guardian/action pairs, mesh resources,
+independent joint depths, three refresh rates and contact entry. The 70
+still views and the 600-frame Metal reel use the part models. The package
+passed strict signature verification after extraction. Public recovery
+is v1.4.2. See CF reports/operations/midnight-1226/REPORT.md for receipts.
+
+## Superseded local build · 2026-12-26 07:58 UTC · Mac 1.4.3 (11)
 
 Apple Silicon executable SHA-256 `d22d2bf3d60ec96d2e18cb4abbb099c3412c9493c54fd3a2477f09aadb077b4f`.
 388 checks passed including all 9 × 16 motions, both turn and roll recovery

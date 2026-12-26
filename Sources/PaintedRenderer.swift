@@ -5,102 +5,56 @@ private let paintedShader = """
 #include <metal_stdlib>
 using namespace metal;
 struct Frame { float4 cell, rotation, bend, joints, pivot, contact, ripple, crop, screen, dye, trim, accent, glint, edge, sweep; };
-struct V { float4 clip [[position]]; float3 p; float2 uv; float2 nextUV; float2 exitUV; };
-static float field(float2 v) { return exp(-dot(v,v)); }
+struct V { float4 clip [[position]]; float3 p; float2 uv; float2 st; float mask; float shade; };
 static float2 turn(float2 p,float a) { return float2(dot(p,float2(cos(a),-sin(a))),dot(p,float2(sin(a),cos(a)))); }
-vertex V shell(uint id [[vertex_id]], uint side [[instance_id]], constant Frame &f [[buffer(0)]],
-               texture2d<float> volume [[texture(0)]], texture2d<float> motion [[texture(1)]]) {
-    uint2 pixel = uint2(id%64,id/64);
-    uint cell = uint(f.cell.x);
-    uint2 origin = uint2(cell%12,cell/12);
-    float2 uv = float2(pixel)/63;
-    uint next = cell%24==23 ? cell-23 : cell+1;
-    float2 originB = float2(next%12,next/12);
-    float t = fract(f.cell.x);
+static float radiusMap(texture2d<float> volume,float2 uv,int slot){
     constexpr sampler linearTap(filter::linear,address::clamp_to_edge);
-    // Estimate the inverse maps at the intermediate time using both
-    // directions. A disagreement limits how far thin features can drift.
-    float4 flow = (motion.sample(linearTap,(float2(origin)+clamp(uv,.013,.987))/12,level(0))*255-128)/576;
-    float2 delta = (flow.xy*(1-t)-flow.zw*t);
-    float2 a = clamp(uv-t*delta,.006,.994), b = clamp(uv+(1-t)*delta,.006,.994);
-    float2 at = (float2(origin)+a)/12, bt = (originB+b)/12;
-    float radius = mix(volume.sample(linearTap,at,level(0)).r,volume.sample(linearTap,bt,level(0)).r,t);
-    uint prev = uint(f.screen.z);
-    float2 exitUV = (float2(prev%12,prev/12)+clamp(uv,.008,.992))/12;
-    if(f.screen.w>0) radius = mix(radius,volume.sample(linearTap,exitUV,level(0)).r,f.screen.w);
-    float2 head = uv-f.joints.xy, joint = uv-f.joints.zw;
-    float skull = field(head*float2(6,7));
-    float pinion = field((joint+float2(.16,.22))*float2(3.9,4));
-    float paw = field((joint-float2(.13,.19))*float2(5,6));
-    float tail = field((uv-float2(.22,.60))*float2(4.9,3));
-    float ridge = dot(float4(skull,pinion,paw,tail),f.bend)+skull*5+paw*3-tail*4;
-    // Expose the rounded cross section on the way through a turn.
-    float profile = f.rotation.w, around = 1-profile*profile;
-    // Taper the two surfaces to a shared silhouette. At grazing angles
-    // pull pigment from just inside the contour to cover the exposed rim.
-    float seal = smoothstep(.055,.38,radius);
-    float z = ridge*profile + (side==0 ? 1 : -1)*radius*(17+around*12)*mix(1.0,seal,saturate(around*2.5));
-    if (around>.01 && radius<.42) {
-        float2 h = float2(1./768,0);
-        float2 d = float2(volume.sample(linearTap,at+h,level(0)).r-volume.sample(linearTap,at-h,level(0)).r,
-                          volume.sample(linearTap,at+h.yx,level(0)).r-volume.sample(linearTap,at-h.yx,level(0)).r);
-        float2 inset = d*(.031*saturate(around*2.5)*(1-seal));
-        at += inset; bt += inset;
-    }
-    // The neck takes the bend first, while the rear follows the old path.
-    float twist = f.sweep.x*(smoothstep(.18,.83,uv.x)-.46)*1.8;
-    float2 xy = (uv-.5)*float2(1,-1);
-    xy += skull*(turn(head,f.pivot.y)-head)*float2(1,-1);
-    xy.y += f.pivot.z*skull + f.pivot.x*xy.y;
-    xy.x += f.pivot.w*pinion;
-    xy.y += tail*f.ripple.x + pinion*f.ripple.y + skull*f.ripple.w;
-    xy.x += paw*f.ripple.z - tail*f.ripple.z*.44;
-    xy.y += paw*abs(f.ripple.z)*.55;
-    float3 p = float3(xy*f.cell.w,z);
-    p.xz = turn(p.xz,-f.rotation.x-twist);
-    p.yz = turn(p.yz,f.rotation.y);
-    p.xy = turn(p.xy,f.rotation.z);
-
-    p.xy += f.cell.yz;
+    return volume.sample(linearTap,(clamp(uv,0.0,1.0)*63.0+float2(.5,.5+64*slot))/float2(64,384),level(0)).r;
+}
+vertex V shell(uint idx [[vertex_id]], uint inst [[instance_id]], constant Frame &f [[buffer(0)]],
+               constant float4 *bone [[buffer(1)]],texture2d<float> volume [[texture(0)]]) {
+    int id=int(idx), instance=int(inst), base=int(f.sweep.y);
+    float2 uv=float2(id%48,id/48)/47;
+    float4 rot=f.rotation,cell=f.cell;
+    float curl=f.sweep.x,squash=f.pivot.x,hit=f.contact.z;
+    \(anatomyVertex.replacingOccurrences(of:"thickness(",with:"radiusMap(volume,"))
     V v;
-    v.p=p;
+    v.p=p; v.st=uv; v.mask=mask; v.shade=occlusion;
     v.clip=float4((p.xy-f.crop.xy)*f.screen.x/f.crop.zw*2-1,.5-p.z/400,1);
-    v.uv=at; v.nextUV=bt; v.exitUV=exitUV;
+    v.uv=texUV;
     return v;
 }
 fragment float4 paint(V v [[stage_in]], constant Frame &f [[buffer(0)]],texture2d<float> art [[texture(0)]]) {
     constexpr sampler tex(filter::linear,mip_filter::linear,address::clamp_to_edge);
-    float t=fract(f.cell.x);
-    float4 a=art.sample(tex,v.uv), b=art.sample(tex,v.nextUV);
-    float conf=smoothstep(.16,.72,abs(a.a-b.a));
-    float4 c=mix(a,b,mix(t,smoothstep(.32,.68,t),conf));
-    if(f.screen.w>0) c=mix(c,art.sample(tex,v.exitUV),f.screen.w);
-    float3 normal = normalize(cross(dfdx(v.p),dfdy(v.p)));
-    if (normal.z<0) normal=-normal;
-    float edgeOn = 1-f.rotation.w*f.rotation.w;
-    if (edgeOn>.04 && c.a>.18) {
-        float coverage=mix(c.a,1.0,smoothstep(.04,.4,edgeOn)*smoothstep(.18,.52,c.a));
-        c*=coverage/c.a;
-    }
-    float light=dot(normal,float3(-.43,.58,.69));
-    float gleam=pow(saturate(dot(normal,float3(-.32,.29,.90))),15.0);
+    if((v.mask==1 && v.st.x>.86 && v.st.y>.62)||(v.mask==2 && v.st.x<.14 && v.st.y<.56)) discard_fragment();
+    float4 c=art.sample(tex,v.uv);
+    if(c.a<.09) discard_fragment();
+    float coverage = smoothstep(.08,.78,c.a);
+    c*=coverage/c.a;
+    float3 normal=normalize(cross(dfdx(v.p),dfdy(v.p)));
+    if(normal.z<0) normal=-normal;
+    float light=dot(normal,float3(-.49,.64,.59));
+    float gleam=pow(saturate(dot(normal,float3(-.32,.38,.87))),17.0);
+    float rim=pow(1.-saturate(normal.z),3.)*saturate(normal.y+.22);
+    float ambient=.665+.0029*v.p.z-v.shade;
+    float3 illumination=float3(ambient,ambient+.015,ambient+.045)+float3(.55,.51,.43)*max(0.,light);
     float luma=dot(c.rgb,float3(.3,.59,.11))/max(c.a,.001);
     float3 col=c.rgb;
     col=mix(col,f.dye.rgb*c.a*(.52+luma),.58*f.dye.w);
     col=mix(col,f.trim.rgb*c.a,.47*f.trim.w*(1-smoothstep(.12,.56,luma)));
     col=mix(col,f.accent.rgb*c.a,.58*f.accent.w*smoothstep(.54,.93,luma));
     col=mix(col,f.glint.rgb*c.a,.70*f.glint.w*gleam);
-    col=col*(.88+.175*light)+c.a*.04*gleam;
+    col=col*illumination+c.a*(.17*gleam+.18*rim);
     if(f.edge.w>0) {
-        float rim = 0;
+        float outline = 0;
         for(int j=0;j<8;j++) {
             float a = float(j)*.78539816;
-            rim=max(rim,art.sample(tex,v.uv+float2(cos(a),sin(a))*f.edge.w*.0017).a);
+            outline=max(outline,art.sample(tex,v.uv+float2(cos(a),sin(a))*f.edge.w*.0017).a);
         }
-        col+=f.edge.rgb*rim*(1-c.a);
-        c.a+=rim*(1-c.a);
+        col+=f.edge.rgb*outline*(1-c.a);
+        c.a+=outline*(1-c.a);
     }
-    if(c.a < .002+.26*(1-f.rotation.w*f.rotation.w)) discard_fragment();
+
     return float4(min(col,c.aaa),c.a);
 }
 vertex float4 floorVertex(uint i [[vertex_id]]) {
@@ -108,8 +62,10 @@ vertex float4 floorVertex(uint i [[vertex_id]]) {
 }
 fragment float4 floorShadow(float4 p [[position]], constant Frame &f [[buffer(0)]]) {
     float2 q=float2(p.x,f.crop.w-p.y)/f.screen.x+f.crop.xy;
-    float r=length((q-float2(121,56))/float2(51,13));
-    return float4(0,0,0,.15*f.screen.y*(1-smoothstep(0.0,1.0,r)));
+    float height=saturate((f.cell.z-92.)/57.);
+    float2 center=float2(f.cell.y+5,57.);
+    float2 d=(q-center)/float2(42.+16.*abs(cos(f.rotation.x)),10.+8.*height);
+    return float4(0,0,0,(.22-.11*height)*f.screen.y*exp(-2.2*dot(d,d)));
 }
 """
 
@@ -120,10 +76,11 @@ final class PaintedRenderer {
     private let surface, shadow: MTLRenderPipelineState
     private let depth: MTLDepthStencilState
     private let indices: MTLBuffer
-    private var depthTex, art, volume, motion: MTLTexture?
+    private var depthTex, art, volume: MTLTexture?
+    private var rects = [P4]()
     private var current: House?
     // Only the offline motion reel alternates all nine textures every frame.
-    private var reel: [House:(MTLTexture,MTLTexture,MTLTexture)] = [:]
+    private var reel: [House:(MTLTexture,MTLTexture,[P4])] = [:]
 
     init(_ d: MTLDevice) {
         device = d
@@ -145,10 +102,10 @@ final class PaintedRenderer {
         z.isDepthWriteEnabled = true
         depth = d.makeDepthStencilState(descriptor:z)!
         var grid: [UInt16] = []
-        for j in 0..<63 {
-            for k in 0..<63 {
-                let a = UInt16(j*64+k), b = a+1
-                grid.append(contentsOf:[a,b,a+64,b,b+64,a+64])
+        for j in 0..<47 {
+            for k in 0..<47 {
+                let a = UInt16(j*48+k), b = a+1
+                grid.append(contentsOf:[a,b,a+48,b,b+48,a+48])
             }
         }
         indices = d.makeBuffer(bytes:grid,length:grid.count*2,options:.storageModeShared)!
@@ -157,38 +114,34 @@ final class PaintedRenderer {
     private func load(_ house: House, _ cb: MTLCommandBuffer) -> Bool {
         if house == current { return true }
         if let pair = reel[house] {
-            (art,volume,motion) = pair
+            (art,volume,rects) = pair
             current = house
             return true
         }
-        guard let url = house.resource("webp"), let path = house.resource("volume"),
+        guard let url = house.resource("webp",skin:true), let path = house.resource("mesh"),
               let src = CGImageSourceCreateWithURL(url as CFURL,nil),
               let image = CGImageSourceCreateImageAtIndex(src,0,nil),
-              image.width == 3456, image.height == 3456,
-              let flow = house.resource("flow"), let vectors = try? Data(contentsOf:flow), vectors.count == 480*480*4,
-              let map = try? Data(contentsOf:path), map.count == 768*768 else { return false }
-        let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rgba8Unorm,width:3456,height:3456,mipmapped:true)
+              image.width == 1536, image.height == 1024,
+              let map = try? Data(contentsOf:path), map.count == 24672 else { return false }
+        let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rgba8Unorm,width:1536,height:1024,mipmapped:true)
         td.usage = .shaderRead
-        let vd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.r8Unorm,width:768,height:768,mipmapped:false)
+        let vd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.r8Unorm,width:64,height:384,mipmapped:false)
         vd.usage = .shaderRead
-        let md = MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rgba8Unorm,width:480,height:480,mipmapped:false)
-        md.usage = .shaderRead
-        guard let field = device.makeTexture(descriptor:md), let tex = device.makeTexture(descriptor:td), let shape = device.makeTexture(descriptor:vd),
-              let c = CGContext(data:nil,width:3456,height:3456,bitsPerComponent:8,bytesPerRow:3456*4,
+        guard let tex = device.makeTexture(descriptor:td), let shape = device.makeTexture(descriptor:vd),
+              let c = CGContext(data:nil,width:1536,height:1024,bitsPerComponent:8,bytesPerRow:1536*4,
                                 space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue),
               let data = c.data, let b = cb.makeBlitCommandEncoder() else { return false }
-        c.draw(image,in:CGRect(x:0,y:0,width:3456,height:3456))
-        tex.replace(region:MTLRegionMake2D(0,0,3456,3456),mipmapLevel:0,withBytes:data,bytesPerRow:3456*4)
-        map.withUnsafeBytes { shape.replace(region:MTLRegionMake2D(0,0,768,768),mipmapLevel:0,
-                                           withBytes:$0.baseAddress!,bytesPerRow:768) }
-        vectors.withUnsafeBytes { field.replace(region:MTLRegionMake2D(0,0,480,480),mipmapLevel:0,
-                                                withBytes:$0.baseAddress!,bytesPerRow:480*4) }
-        motion = field
+        c.draw(image,in:CGRect(x:0,y:0,width:1536,height:1024))
+        tex.replace(region:MTLRegionMake2D(0,0,1536,1024),mipmapLevel:0,withBytes:data,bytesPerRow:1536*4)
+        map.withUnsafeBytes { bytes in
+            rects = (0..<6).map { bytes.loadUnaligned(fromByteOffset:$0*16,as:P4.self) }
+            shape.replace(region:MTLRegionMake2D(0,0,64,384),mipmapLevel:0,withBytes:bytes.baseAddress!+96,bytesPerRow:64)
+        }
         b.generateMipmaps(for:tex)
         b.endEncoding()
         art = tex; volume = shape; current = house
         if Bundle.main.bundleIdentifier == nil && ProcessInfo.processInfo.environment["CATCURSOR_REEL"] == "1" {
-            reel[house] = (tex,shape,field)
+            reel[house] = (tex,shape,rects)
         }
         return true
     }
@@ -210,7 +163,7 @@ final class PaintedRenderer {
         rp.depthAttachment.loadAction = .clear; rp.depthAttachment.storeAction = .dontCare
         guard let e = cb.makeRenderCommandEncoder(descriptor:rp) else { return false }
         let controls = p.track + [P4(offset.x,offset.y,Float(tex.width),Float(tex.height)),
-                                   P4(scale,p.shadow,p.previous,p.dissolve),p.dye,p.trim,p.accent,p.glint,p.edge,P4(p.curl,0,0,0)]
+                                   P4(scale,p.shadow,p.previous,p.dissolve),p.dye,p.trim,p.accent,p.glint,p.edge,P4(p.curl,Float(6+p.anatomy.parts.count),0,0)]
         controls.withUnsafeBytes {
             e.setVertexBytes($0.baseAddress!,length:$0.count,index:0)
             e.setFragmentBytes($0.baseAddress!,length:$0.count,index:0)
@@ -220,10 +173,11 @@ final class PaintedRenderer {
         e.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
         e.setRenderPipelineState(surface)
         e.setVertexTexture(volume,index:0)
-        e.setVertexTexture(motion,index:1)
+        let rig = rects+p.anatomy.parts+p.anatomy.spine
+        rig.withUnsafeBytes { e.setVertexBytes($0.baseAddress!,length:$0.count,index:1) }
         e.setFragmentTexture(art,index:0)
         e.drawIndexedPrimitives(type:.triangle,indexCount:indices.length/2,indexType:.uint16,
-                                indexBuffer:indices,indexBufferOffset:0,instanceCount:2)
+                                indexBuffer:indices,indexBufferOffset:0,instanceCount:p.anatomy.count*2)
         e.endEncoding()
         return true
     }

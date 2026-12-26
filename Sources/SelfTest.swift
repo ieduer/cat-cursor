@@ -134,14 +134,20 @@ enum SelfTest {
         check("nine house styles", Set(House.styles.map { $0.id }).count == 9)
         for style in House.styles {
             let house = style.house!
-            let src = house.resource("webp").flatMap { CGImageSourceCreateWithURL($0 as CFURL,nil) }
+            let src = house.resource("webp",skin:true).flatMap { CGImageSourceCreateWithURL($0 as CFURL,nil) }
             let dims = src.flatMap { CGImageSourceCopyPropertiesAtIndex($0,0,nil) as? [CFString:Any] }
-            let volume = house.resource("volume").flatMap { try? Data(contentsOf:$0) }
+            let volume = house.resource("mesh").flatMap { try? Data(contentsOf:$0) }
             check("paint and depth " + style.name, house.icon != nil &&
-                  dims?[kCGImagePropertyPixelWidth] as? Int == 3456 &&
-                  dims?[kCGImagePropertyPixelHeight] as? Int == 3456 && volume?.count == 768*768)
-            let vectors = house.resource("flow").flatMap { try? Data(contentsOf:$0) }
-            check("interframe flow " + style.name, vectors?.count == 480*480*4)
+                  dims?[kCGImagePropertyPixelWidth] as? Int == 1536 &&
+                  dims?[kCGImagePropertyPixelHeight] as? Int == 1024 && volume?.count == 24672)
+            let body = Anatomy(house,Pose(),0,0,0,0)
+            check("solid sockets and vertebrae " + style.name, body.count >= 6 &&
+                  body.spine.count == (house == .zhizhi ? 48 : 0) &&
+                  (0..<body.count).allSatisfy { body.parts[$0*4+2].w != 0 })
+            let action = Anatomy(house,Pose(),0.3,1.4,0.6,0)
+            check("independent depth motion " + style.name,
+                  (0..<body.count).contains { body.parts[$0*4+2].z != action.parts[$0*4+2].z ||
+                                             body.parts[$0*4+3].z != action.parts[$0*4+3].z })
             let continuity = Animator()
             continuity.house = house
             var previous: Float = 0, continuous = true
@@ -189,6 +195,8 @@ enum SelfTest {
                                          eyes: actor.eyes, spinner: act == .loading ? frac(actor.time) : -1,
                                          time: actor.time, wind: actor.wind, bones: true, strike: actor.strike, animation: actor)
                     guard let a = frame.painted else { valid = false; break }
+                    let packed = a.anatomy.parts + a.anatomy.spine
+                    valid = valid && packed.allSatisfy { simd_length_squared($0).isFinite }
                     valid = valid && !frame.bones.isEmpty && a.track.allSatisfy { simd_length_squared($0).isFinite }
                     valid = valid && a.cell.x >= 0 && a.cell.x < 144 && a.cell.w > 0
                     if i == 0 && [.leftPaw,.rightPaw,.bothPaws].contains(act) {

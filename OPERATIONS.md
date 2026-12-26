@@ -13,27 +13,24 @@ renders at contact before the next scheduled frame. The display link still polls
 if an event is unavailable. The extra listener observes mouse downs only while
 the overlay runs and adds no new key monitoring or login configuration.
 
-Version 1.4.3 (11) uses the original transparent artwork from ieduer/bdfz-beasts
-4017186. The checked-in Beasts directory is the runtime asset authority. The app
-runs offline. Scripts/house-atlas.py reads the original public/cels and motion
-files using local Chrome and Playwright. Run it with the absolute public path
-and a fresh output directory. In an isolated checkout use that output as Beasts
-and run Scripts/house-volume.py to compute each 768 × 768 depth atlas.
-Run Scripts/house-flow.py with NumPy and OpenCV to compute the paired motion
-vectors (480 × 480 RGBA byte fields). Each sequence wraps independently.
-Compare the 144 paintings and depth coverage per house before accepting changes.
-WebP compression can vary by Chrome version. Never rebuild in the release step.
+Version 1.4.3 (12) uses the complete six-part motion sheets for all nine
+guardians from ieduer/bdfz-beasts at 4017186. The checked-in Beasts directory
+is the runtime authority. The Mac bundle only needs *-skin.webp, *-icon.webp
+and *.mesh. The 144-cell sequences remain the web Canvas fallback. The older
+flow and volume experiments are excluded from both release builds.
 
-Painted.swift maps the 16 actions to the six painted sequences, with measured
-contacts at slots 11, 85 and 38. PaintedRenderer.swift deforms the two sides
-of a 64 × 64 grid with a depth buffer, a moving light response and premultiplied
-alpha. SurfaceMotion steers each relief through a near-side arc with a damped
-angular response, delayed tail and a 180 ms bridge between sequences. Only
-a planted strike bypasses easing. The web exporter sets exportLocalTracks
-so the browser can integrate its own pointer history. The unpainted
-back, hidden surfaces and any unrecorded poses are not reconstructed. The
-bones button shows the main control guides. No login changes are required.
-The Cat Cursor web exporter must copy the same paint, depth and flow files.
+To regenerate in an isolated checkout, run Scripts/house-mesh.py with the
+absolute path to the original public directory using NumPy and OpenCV.
+The compiler copies the artwork verbatim and writes six UV rectangles and
+six 64 × 64 radius fields. Scripts/house-atlas.py reproduces the legacy
+paintings with Playwright. Never regenerate assets in a release transaction.
+
+Anatomy.swift drives paired skins from individual sockets, with a 48-ring
+swept spine for the dragon. Painted.swift maintains angular momentum and
+uses a projected claw, bill or muzzle for a strike. PaintedRenderer.swift
+performs depth testing, perspective projection and lighting. Each part uses
+its own original painting on both sides. The reverse is inferred. The blog
+exporter uses exportLocalTracks to sample joints for the same shader.
 
 To reproduce docs/houses.png, use the benchmark compile command below with
 Tests/HouseViews/main.swift as the driver and run it with an output PNG path.
@@ -79,7 +76,7 @@ Run from that revision's root with the local branch's Tests directory as TESTS.
 
 ```zsh
 swiftc -O -wmo -target "$(uname -m)-apple-macos14.0" -o "$WORK/bench" \
-  Sources/{CatView,Effects,Follower,House,Model,Overlay,Painted,PaintedRenderer,Pose,Powers,Renderer,Rig,Sounds,Still,Style}.swift \
+  Sources/{Anatomy,CatView,Effects,Follower,House,Model,Overlay,Painted,PaintedRenderer,Pose,Powers,Renderer,Rig,Sounds,Still,Style}.swift \
   "$TESTS/FrameCost/main.swift"
 "$WORK/bench"
 ```
