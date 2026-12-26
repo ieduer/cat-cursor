@@ -2,18 +2,18 @@
 
 This is the operating guide for the local macOS branch of ieduer/cat-cursor.
 The repository's [README](README.md) documents installation, controls, builds and settings.
-The macOS 1.4.3 arm64 ZIP, House-Motion.mp4 and SHA256SUMS.txt are distributed through ieduer/cat-cursor Releases.
+The macOS 1.4.4 arm64 ZIP, House-Motion.mp4 and SHA256SUMS.txt are distributed through ieduer/cat-cursor Releases.
 Use the matching source tag and verify the checksum before installation.
-Version v1.4.2 is the preceding arm64 recovery package. Keep application data in place.
+Version v1.4.3 is the preceding arm64 recovery package. Keep application data in place.
 
-## 2026-12-26 · Mouse presses and houses
+## 2026-12-26 09:15 UTC · Mouse presses and houses
 
 Both AppKit monitors and the display link use the same button counters. A down event
 renders at contact before the next scheduled frame. The display link still polls
 if an event is unavailable. The extra listener observes mouse downs only while
 the overlay runs and adds no new key monitoring or login configuration.
 
-Version 1.4.3 (12) uses the complete six-part motion sheets for all nine
+Version 1.4.4 (13) uses the complete six-part motion sheets for all nine
 guardians from ieduer/bdfz-beasts at 4017186. The checked-in Beasts directory
 is the runtime authority. The Mac bundle only needs *-skin.webp, *-icon.webp
 and *.mesh. The 144-cell sequences remain the web Canvas fallback. The older
@@ -31,6 +31,14 @@ uses a projected claw, bill or muzzle for a strike. PaintedRenderer.swift
 performs depth testing, perspective projection and lighting. Each part uses
 its own original painting on both sides. The reverse is inferred. The blog
 exporter uses exportLocalTracks to sample joints for the same shader.
+
+The ground gait converts follower travel into phase and solves the knee
+from the planted toe. Wing strokes use the shoulder frame and a separate
+wrist. The jaw and eye positions refer to the original six rectangles.
+SurfaceMotion projects the tap after turning. Keep its order in sync with
+the web renderer. The web exporter can set exportCycle for a closed loop.
+The desktop overlay still uses live springs. The UI self-test needs an
+unlocked display and no other running copy with the same bundle identifier.
 
 To reproduce docs/houses.png, use the benchmark compile command below with
 Tests/HouseViews/main.swift as the driver and run it with an output PNG path.

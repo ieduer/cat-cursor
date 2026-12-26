@@ -144,6 +144,13 @@ final class Follower {
         else { anim.play(.idle) }
 
         anim.gait = anim.act == .run ? Float(min(3.4, max(2, unit / 120))) : Float(min(2.6, max(1.1, unit / 55)))
+        if let house = anim.house, !house.airborne, house != .zhizhi, anim.act == .walk || anim.act == .run {
+            // One support interval sweeps twice the reach past the body.
+            // Cap only the very fastest cursor excursions.
+            let run = smooth((anim.wind-0.48)/0.48)
+            let travel = 2*mix(52,99,run)*157/597 / mix(0.64,0.33,run)
+            anim.gait = min(4.25,Float(unit)/travel)
+        }
         if m.scroll != 0 { anim.rollSpeed = max(4, min(16, Float(abs(m.scroll)) * 1.1 + 4)) * (m.scroll > 0 ? -1 : 1) }
         anim.step(Float(dt))
     }

@@ -88,6 +88,7 @@ final class Animator {
     var house: House? { didSet { if house != oldValue { surface.reset() } } }
     let surface = SurfaceMotion()
     var exportLocalTracks = false
+    var exportCycle: Float? // phase-locked loops for the offline web exporter
     private(set) var paintPhase: Float = 0
     private var cadence: Float = 0
     private(set) var bank: Float = 0
@@ -155,8 +156,8 @@ final class Animator {
         if let d, t > d { t = d }
         phase = frac(phase + gait * dt)
         if act == .roll { rollAngle += rollSpeed * dt }
-        if time > blinkAt + 0.16 { blinkAt = time + .random(in: 1.8...4.5) }
-        if time > twitchAt + 0.25 { twitchAt = time + .random(in: 2.5...6) }
+        if time > blinkAt + 0.16 { blinkAt = time + (exportLocalTracks ? 2.64 : .random(in: 1.8...4.5)) }
+        if time > twitchAt + 0.25 { twitchAt = time + (exportLocalTracks ? 3.19 : .random(in: 2.5...6)) }
         let rate: Float
         switch act {
         case .leftPaw, .rightPaw, .bothPaws: rate = 46

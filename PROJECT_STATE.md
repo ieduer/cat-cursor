@@ -1,6 +1,15 @@
 # Cat Cursor on this Mac
 
-## 2026-12-26 08:08 UTC · Mac 1.4.3 (12)
+## 2026-12-26 09:15 UTC · Mac 1.4.4 (13)
+
+Apple Silicon executable SHA-256 `9d73f051ce7c71f9e02547de312dbcda0eb92c2775820f8d153295d8ad0193b2`.
+424 checks passed, including the three buttons during a turn on every
+guardian. The 600-frame Metal reel follows the original painting order.
+Desktop display-link checks require an unlocked session. See CF
+reports/operations/midnight-vitality-1226/REPORT.md for installation and
+public download verification. Recovery uses v1.4.3 without changing settings.
+
+## Superseded · 2026-12-26 08:08 UTC · Mac 1.4.3 (12)
 
 Apple Silicon executable SHA-256 `e85405142afb849f36448fa54018bac4a2bb2332e6a7297222176d415c97ef70`.
 397 checks passed including 144 guardian/action pairs, mesh resources,

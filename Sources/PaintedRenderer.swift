@@ -5,7 +5,7 @@ private let paintedShader = """
 #include <metal_stdlib>
 using namespace metal;
 struct Frame { float4 cell, rotation, bend, joints, pivot, contact, ripple, crop, screen, dye, trim, accent, glint, edge, sweep; };
-struct V { float4 clip [[position]]; float3 p; float2 uv; float2 st; float mask; float shade; };
+struct V { float4 clip [[position]]; float3 p; float2 uv; float2 st; float2 lid; float2 eyeScale; float mask; float shade; };
 static float2 turn(float2 p,float a) { return float2(dot(p,float2(cos(a),-sin(a))),dot(p,float2(sin(a),cos(a)))); }
 static float radiusMap(texture2d<float> volume,float2 uv,int slot){
     constexpr sampler linearTap(filter::linear,address::clamp_to_edge);
@@ -16,10 +16,13 @@ vertex V shell(uint idx [[vertex_id]], uint inst [[instance_id]], constant Frame
     int id=int(idx), instance=int(inst), base=int(f.sweep.y);
     float2 uv=float2(id%48,id/48)/47;
     float4 rot=f.rotation,cell=f.cell;
+    float2 eye=f.joints.zw;
     float curl=f.sweep.x,squash=f.pivot.x,hit=f.contact.z;
     \(anatomyVertex.replacingOccurrences(of:"thickness(",with:"radiusMap(volume,"))
     V v;
-    v.p=p; v.st=uv; v.mask=mask; v.shade=occlusion;
+    v.p=p; v.st=uv;
+    v.lid=slot==0 ? (st-eye)/float2(.052,.045) : float2(5.);
+    v.eyeScale=rect.zw*float2(.052,.045); v.mask=mask; v.shade=occlusion;
     v.clip=float4((p.xy-f.crop.xy)*f.screen.x/f.crop.zw*2-1,.5-p.z/400,1);
     v.uv=texUV;
     return v;
@@ -28,6 +31,19 @@ fragment float4 paint(V v [[stage_in]], constant Frame &f [[buffer(0)]],texture2
     constexpr sampler tex(filter::linear,mip_filter::linear,address::clamp_to_edge);
     if((v.mask==1 && v.st.x>.86 && v.st.y>.62)||(v.mask==2 && v.st.x<.14 && v.st.y<.56)) discard_fragment();
     float4 c=art.sample(tex,v.uv);
+    float shut=1.-saturate(f.ripple.y);
+    if (dot(v.lid,v.lid)<1.) {
+        float2 d=v.lid;
+        float lid=(1.-smoothstep(.48,1.,length(d)))*shut;
+        float4 brow=art.sample(tex,v.uv+float2(0.,(-1.05-d.y)*v.eyeScale.y));
+        c=mix(c,brow,lid);
+        c.rgb*=1.-.83*lid*(1.-smoothstep(.04,.23,abs(d.y-.24+.29*d.x*d.x)));
+        float2 gaze=float2(.24*f.ripple.w,-.09);
+        float4 iris=art.sample(tex,v.uv-gaze*v.eyeScale);
+        c=mix(c,iris,(1.-smoothstep(.29,.72,length(d)))*(1.-shut));
+        float2 spot=(d-gaze+float2(.12,.15))*3.75;
+        c.rgb+=c.a*.65*f.ripple.z*(1.-shut)*exp(-dot(spot,spot));
+    }
     if(c.a<.09) discard_fragment();
     float coverage = smoothstep(.08,.78,c.a);
     c*=coverage/c.a;
@@ -36,15 +52,15 @@ fragment float4 paint(V v [[stage_in]], constant Frame &f [[buffer(0)]],texture2
     float light=dot(normal,float3(-.49,.64,.59));
     float gleam=pow(saturate(dot(normal,float3(-.32,.38,.87))),17.0);
     float rim=pow(1.-saturate(normal.z),3.)*saturate(normal.y+.22);
-    float ambient=.665+.0029*v.p.z-v.shade;
-    float3 illumination=float3(ambient,ambient+.015,ambient+.045)+float3(.55,.51,.43)*max(0.,light);
+    float ambient=.725+.0019*v.p.z-v.shade;
+    float3 illumination=float3(ambient,ambient+.015,ambient+.045)+float3(.44,.41,.35)*max(0.,light);
     float luma=dot(c.rgb,float3(.3,.59,.11))/max(c.a,.001);
     float3 col=c.rgb;
     col=mix(col,f.dye.rgb*c.a*(.52+luma),.58*f.dye.w);
     col=mix(col,f.trim.rgb*c.a,.47*f.trim.w*(1-smoothstep(.12,.56,luma)));
     col=mix(col,f.accent.rgb*c.a,.58*f.accent.w*smoothstep(.54,.93,luma));
     col=mix(col,f.glint.rgb*c.a,.70*f.glint.w*gleam);
-    col=col*illumination+c.a*(.17*gleam+.18*rim);
+    col=col*illumination+c.a*(.085*gleam+.09*rim);
     if(f.edge.w>0) {
         float outline = 0;
         for(int j=0;j<8;j++) {
@@ -91,6 +107,12 @@ final class PaintedRenderer {
                 p.vertexFunction = lib.makeFunction(name:vs)
                 p.fragmentFunction = lib.makeFunction(name:fs)
                 p.colorAttachments[0].pixelFormat = .bgra8Unorm
+                let a = p.colorAttachments[0]!
+                a.isBlendingEnabled = true
+                a.sourceRGBBlendFactor = .one
+                a.sourceAlphaBlendFactor = .one
+                a.destinationRGBBlendFactor = .oneMinusSourceAlpha
+                a.destinationAlphaBlendFactor = .oneMinusSourceAlpha
                 p.depthAttachmentPixelFormat = .depth32Float
                 return try d.makeRenderPipelineState(descriptor:p)
             }

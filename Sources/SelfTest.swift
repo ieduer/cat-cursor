@@ -182,6 +182,34 @@ enum SelfTest {
                       middle && settled && peak < 23*dt,"peak \(peak)")
                 check("roll inertia and exposure bridge \(fps) " + style.name, rollExit > 1 && bridge)
             }
+            // Press while passing the camera, including a repeated press.
+            // Project the contact independently from the final pose.
+            for tap: Act in [.leftPaw,.rightPaw,.bothPaws] {
+                let a = Animator()
+                a.house = house
+                var oldYaw: Float = 0, error: Float = 0, jump: Float = 0
+                for i in 0..<35 {
+                    a.heading = i<6 ? 0 : -.pi
+                    if i==12 || i==30 { a.play(tap,restart:true) }
+                    a.step(1.0/60)
+                    let f = buildRig(a.pose,style:style,heading:a.heading,eyes:a.eyes,
+                                     spinner:-1,time:a.time,wind:a.wind,strike:a.strike,animation:a)
+                    let v = f.painted!, r = v.rotation
+                    if i>0 { jump = max(jump,abs(wrapAngle(r.x-oldYaw))) }
+                    oldYaw = r.x
+                    if i==12 || i==30 {
+                        let tip = v.anatomy.tip(house,tap == .rightPaw)*v.cell.w/597
+                        let x = tip.x*cos(r.x)+tip.z*sin(r.x)
+                        let y = -tip.y*(1+v.pivot.x)
+                        let z = tip.z*cos(r.x)-tip.x*sin(r.x)
+                        let b = y*cos(r.y)-z*sin(r.y)
+                        let k = 420/(420-y*sin(r.y)-z*cos(r.y))
+                        let point = V2(v.cell.y+k*(x*cos(r.z)-b*sin(r.z)),v.cell.z+k*(x*sin(r.z)+b*cos(r.z)))
+                        error = max(error,simd_distance(point,f.paw))
+                    }
+                }
+                check("turning contact " + style.name + tap.rawValue,error<0.002 && jump<0.4,"point \(error) yaw \(jump)")
+            }
             var strokes = Set<Int>()
             for act in Act.allCases {
                 let actor = Animator()
