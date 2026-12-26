@@ -5,7 +5,9 @@ import ServiceManagement
 final class Model: ObservableObject {
     /// Tests set CATCURSOR_DIR and get their own settings, so they never touch the real ones.
     private let d = ProcessInfo.processInfo.environment["CATCURSOR_DIR"] == nil ? UserDefaults.standard : UserDefaults(suiteName: "local.catcursor.test")!
-    private let file = Store.folder.appendingPathComponent("styles.json")
+    private let file: URL
+    private var needsBackup = false
+    @Published private(set) var styleNotice: String?
     @Published var custom: [Style] = [] { didSet { scheduleSave() } }
     @Published var selected: String { didSet { d.set(selected, forKey: "selected"); changed() } }
     @Published var enabled: Bool { didSet { d.set(enabled, forKey: "enabled"); onToggle?(enabled) } }
@@ -21,15 +23,21 @@ final class Model: ObservableObject {
     var onToggle: ((Bool) -> Void)?, onStyle: (() -> Void)?
     private var saving: DispatchWorkItem?
 
-    init() {
+    init(file: URL = Store.folder.appendingPathComponent("styles.json")) {
+        self.file = file
         d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "sounds": true, "soundVolume": 0.5])
         selected = d.string(forKey: "selected") ?? "midnight"; enabled = d.bool(forKey: "enabled")
-        size = d.double(forKey: "size"); opacity = d.double(forKey: "opacity")
+        size = min(150, max(36, d.double(forKey: "size"))); opacity = min(1, max(0.3, d.double(forKey: "opacity")))
         hidePointer = d.bool(forKey: "hidePointer"); showDot = d.bool(forKey: "showDot"); hideTyping = d.bool(forKey: "hideTyping"); naps = d.bool(forKey: "naps")
         sounds = d.bool(forKey: "sounds"); soundVolume = d.double(forKey: "soundVolume")
-        if let x = try? Data(contentsOf: file) {
-            if let l = try? JSONDecoder().decode([Style].self, from: x) { custom = l }
-            else { try? FileManager.default.copyItem(at: file, to: Store.folder.appendingPathComponent("styles-unreadable-\(Int(Date().timeIntervalSince1970)).json")) }
+        do {
+            let saved = try JSONDecoder().decode([Style].self, from: Data(contentsOf: file))
+            _custom = Published(initialValue: saved)
+        } catch CocoaError.fileReadNoSuchFile {
+            // A first launch needs no file until a style is edited.
+        } catch {
+            needsBackup = true
+            styleNotice = "Couldn’t load styles.json. Your original will be backed up before saving edits."
         }
     }
     var all: [Style] { Style.builtins + custom }
@@ -67,5 +75,22 @@ final class Model: ObservableObject {
         saving?.cancel(); let w = DispatchWorkItem { [weak self] in self?.save() }; saving = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: w)
     }
-    func save() { if let x = try? JSONEncoder().encode(custom) { try? x.write(to: file, options: .atomic) } }
+    func save() {
+        // Close, quit and a rejected duplicate launch also call save().
+        guard let pending = saving else { return }
+        pending.cancel()
+        do {
+            let data = try JSONEncoder().encode(custom)
+            if needsBackup {
+                let backup = file.deletingLastPathComponent().appendingPathComponent("styles-unreadable-\(UUID().uuidString).json")
+                try FileManager.default.copyItem(at: file, to: backup)
+                needsBackup = false
+            }
+            try data.write(to: file, options: .atomic)
+            saving = nil
+            styleNotice = nil
+        } catch {
+            styleNotice = "Styles not saved. \(error.localizedDescription)"
+        }
+    }
 }

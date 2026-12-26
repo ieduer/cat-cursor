@@ -13,11 +13,14 @@ struct Pill: ButtonStyle {
     }
 }
 
-/// Drives the big preview.
+/// Per-window state. Keep this in one observable object so command-line
+/// toolchains without the SwiftUI State macro can build the editor too.
 final class Stage: ObservableObject {
     let anim = Animator()
     @Published var act = Act.idle
     @Published var bones = false
+    @Published var tab = CommandLine.arguments.contains("--cursortab") ? 1 : 0
+    @Published var confirmDelete: Style?
     var cue: Act?
     static weak var shown: Stage?          // for filming the window
     init() { Stage.shown = self }
@@ -33,19 +36,21 @@ struct StageView: NSViewRepresentable {
         required init?(coder: NSCoder) { fatalError() }
         override func layout() { super.layout(); cat.frame = bounds; sparks.frame = bounds }
         override func viewDidMoveToWindow() {
-            link?.invalidate(); link = nil
+            link?.invalidate(); link = nil; last = 0
             if window != nil { link = displayLink(target: self, selector: #selector(tick(_:))); link?.add(to: .main, forMode: .common) }
         }
         override func mouseDragged(with e: NSEvent) { stage.anim.heading = wrapAngle(stage.anim.heading + Float(e.deltaX) * 0.014) }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override var mouseDownCanMoveWindow: Bool { false }
         @objc func tick(_ l: CADisplayLink) {
+            guard window?.occlusionState.contains(.visible) == true else { last = 0; return }
             let dt = last == 0 ? 1 / 60.0 : min(0.05, l.timestamp - last); last = l.timestamp
             stage.anim.gait = stage.gait
             if stage.anim.finished { stage.anim.play(stage.act, restart: true) }
-            stage.anim.step(Float(dt)); cat.render(stage.anim, model.current, bones: stage.bones)
+            stage.anim.step(Float(dt))
             // The preview runs on the spot, so its trail is carried backwards instead.
             let s = model.current, a = stage.anim, k = bounds.width / CGFloat(canvasW), h = CGFloat(a.heading), v: CGFloat = a.act == .run ? 420 : 0, feet = CGPoint(x: 120 * k, y: 58 * k)
+            cat.render(a, s, bones: stage.bones)
             powers.step(dt, s.animal == .picture ? .none : s.power, style: s, feet: feet, k: k, act: a.act, cue: stage.cue, paw: CGPoint(x: feet.x + cos(h) * 33 * k, y: feet.y + sin(h) * 14 * k), drift: CGVector(dx: -cos(h) * v * k, dy: -sin(h) * v * 0.42 * k)); stage.cue = nil
             if !powers.empty || lit { lit = !powers.empty; sparks.show(powers.sparks(s, k: k), bounds) }
         }
@@ -88,8 +93,6 @@ enum Thumbs {
 struct Studio: View {
     @ObservedObject var model: Model
     @StateObject var stage = Stage()
-    @State private var tab = CommandLine.arguments.contains("--cursortab") ? 1 : 0
-    @State private var confirmDelete: Style?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -117,8 +120,11 @@ struct Studio: View {
                 }.frame(maxWidth: .infinity)
 
                 VStack(spacing: 10) {
-                    Picker("", selection: $tab) { Text("Style").tag(0); Text("Cursor").tag(1) }.pickerStyle(.segmented).labelsHidden()
-                    ScrollView { Group { if tab == 0 { StyleEditor(model: model) } else { CursorSettings(model: model) } }.padding(14) }
+                    if let notice = model.styleNotice {
+                        Text(notice).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Picker("", selection: $stage.tab) { Text("Style").tag(0); Text("Cursor").tag(1) }.pickerStyle(.segmented).labelsHidden()
+                    ScrollView { Group { if stage.tab == 0 { StyleEditor(model: model) } else { CursorSettings(model: model) } }.padding(14) }
                         .background(RoundedRectangle(cornerRadius: 14).fill(card))
                 }.frame(width: 300)
             }.padding(.horizontal, 20)
@@ -126,8 +132,8 @@ struct Studio: View {
             gallery.padding(.top, 12)
         }
         .frame(minWidth: 860, minHeight: 690).background(page).preferredColorScheme(.light).tint(gold)
-        .confirmationDialog("Delete “\(confirmDelete?.name ?? "")”?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } })) {
-            Button("Delete style", role: .destructive) { if let s = confirmDelete { model.remove(s) }; confirmDelete = nil }
+        .confirmationDialog("Delete “\(stage.confirmDelete?.name ?? "")”?", isPresented: Binding(get: { stage.confirmDelete != nil }, set: { if !$0 { stage.confirmDelete = nil } })) {
+            Button("Delete style", role: .destructive) { if let s = stage.confirmDelete { model.remove(s) }; stage.confirmDelete = nil }
         } message: { Text("You can't get it back.") }
     }
 
@@ -138,7 +144,7 @@ struct Studio: View {
                 Spacer()
                 Button("Surprise me") { model.add(.random()) }.buttonStyle(Pill())
                 Button("Copy this style") { model.duplicate() }.buttonStyle(Pill())
-                if !model.current.isBuiltin { Button("Delete") { confirmDelete = model.current }.buttonStyle(Pill()) }
+                if !model.current.isBuiltin { Button("Delete") { stage.confirmDelete = model.current }.buttonStyle(Pill()) }
             }.padding(.horizontal, 20)
             ScrollViewReader { sc in
                 ScrollView(.horizontal, showsIndicators: false) {

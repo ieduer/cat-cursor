@@ -63,6 +63,23 @@ enum SelfTest {
         check("hard shake sounds once", cues(1.6) { t, _ in at(500 + 150 * CGFloat(sin(t * 2 * .pi * 4)), 500) } == [.fall])
         check("moving and resting are silent", cues(60) { t, _ in at(500 + min(400, 300 * t), 500) }.isEmpty)
         let broken = Sounds.shared.broken(); check("every sound file plays", broken.isEmpty, broken.joined(separator: " "))
+        var fade = TypingFade()
+        fade.step(1/60, enabled: true, pressed: true, idle: 0.1)
+        check("typing during mouse movement stays visible", !fade.hiding && fade.alpha == 1)
+        for _ in 0..<60 { fade.step(1/60, enabled: true, pressed: true, idle: 1) }
+        check("typing reaches zero opacity", fade.hiding && fade.alpha == 0)
+        fade.step(1/60, enabled: true, pressed: false, idle: 0)
+        check("pointer input wakes on the first frame", !fade.hiding && fade.alpha > 0)
+        fade.step(1/60, enabled: true, pressed: true, idle: 1)
+        fade.step(1/60, enabled: false, pressed: false, idle: 1)
+        check("changing the typing setting restores visibility", !fade.hiding)
+        let anim = Animator()
+        func rig(_ bones: Bool) -> RigFrame {
+            buildRig(anim.pose, style: Style.builtins[0], heading: anim.heading, eyes: anim.eyes, spinner: -1, time: 0, bones: bones)
+        }
+        let plain = rig(false), debug = rig(true)
+        check("bones are only built for the debug view", plain.bones.isEmpty && debug.bones.count == 8 &&
+              plain.prims.count == debug.prims.count && plain.paw == debug.paw && plain.head == debug.head)
         for _ in 0..<200 { let r = Style.random(); if (try? JSONDecoder().decode(Style.self, from: JSONEncoder().encode(r))) != r { check("style round trip", false) } }
         f = fresh(); _ = run(0.6, f) { _, _ in at(900, 500) }; _ = run(1.5, f) { _, _ in at(900, 500) }
         check("turns back to face you", abs(wrapAngle(f.anim.heading + 0.8)) < 0.1, "\(f.anim.heading)")
@@ -73,6 +90,25 @@ enum SelfTest {
             check("editing a built-in makes one copy", a.custom.count == 1 && a.current.name == "Blue" && Style.builtins[1].fur == "F08C2E")
             a.save(); let b = Model(); check("custom style survives a restart", b.custom == a.custom && b.current == a.current)
             b.remove(b.current); check("delete falls back to Midnight", b.custom.isEmpty && b.current.id == "midnight")
+            b.save()
+            check("intentional deletion persists", Model().custom.isEmpty)
+            do {
+                let fm = FileManager.default, dir = Store.folder.appendingPathComponent(UUID().uuidString)
+                try fm.createDirectory(at: dir, withIntermediateDirectories: false)
+                defer { try? fm.removeItem(at: dir) }
+                let url = dir.appendingPathComponent("styles.json"), bad = Data("incomplete".utf8)
+                let first = Model(file: url)
+                first.save()
+                check("first launch leaves the disk alone", first.styleNotice == nil && !fm.fileExists(atPath: url.path))
+                try bad.write(to: url)
+                let damaged = Model(file: url)
+                damaged.save()
+                check("closing preserves unreadable styles", damaged.styleNotice != nil && (try? Data(contentsOf: url)) == bad)
+                damaged.duplicate(); damaged.save()
+                let backups = try fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.hasPrefix("styles-unreadable-") }
+                check("editing keeps an exact backup before recovery", backups.count == 1 &&
+                      (try? Data(contentsOf: backups[0])) == bad && Model(file: url).custom.count == 1)
+            } catch { check("style storage", false, error.localizedDescription) }
         }
         // Heroes
         check("six heroes", Style.builtins.filter { $0.power != .none }.count == 6)

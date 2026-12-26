@@ -6,7 +6,7 @@ import QuartzCore
 enum SystemPointer {
     private typealias Conn = @convention(c) () -> Int32
     private typealias SetProp = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
-    private static var hidden = 0
+    private(set) static var hidden = false
     private static let ready: Bool = {
         let h = dlopen(nil, RTLD_NOW)
         guard let a = dlsym(h, "_CGSDefaultConnection") ?? dlsym(h, "CGSMainConnectionID"), let b = dlsym(h, "CGSSetConnectionProperty") else { return false }
@@ -17,13 +17,18 @@ enum SystemPointer {
     static var visible: Bool { (isVisible?() ?? 1) != 0 }
 
     static func hide() {
-        guard ready else { return }
-        if hidden == 0 { if CGDisplayHideCursor(CGMainDisplayID()) == .success { hidden = 1 } }
-        else if visible {       // macOS brings the arrow back when apps activate: release our hide and take it again
-            CGDisplayShowCursor(CGMainDisplayID()); CGDisplayHideCursor(CGMainDisplayID())
+        guard isVisible != nil, ready else { return }
+        if hidden {
+            guard visible else { return }
+            // macOS can bring the arrow back on app activation. Balance the old hide first.
+            show()
+            guard !hidden else { return }
         }
+        hidden = CGDisplayHideCursor(CGMainDisplayID()) == .success
     }
-    static func show() { if hidden > 0 { CGDisplayShowCursor(CGMainDisplayID()); hidden = 0 } }
+    static func show() {
+        if hidden, CGDisplayShowCursor(CGMainDisplayID()) == .success { hidden = false }
+    }
 }
 
 enum SystemVolume {
@@ -49,6 +54,19 @@ func overlayWindow(_ size: CGSize, level: Int) -> NSWindow {
     return w
 }
 
+/// Keep sampling the mouse after the fade, without rendering invisible frames.
+struct TypingFade {
+    private(set) var hiding = false
+    private(set) var alpha: CGFloat = 1
+    mutating func step(_ dt: Double, enabled: Bool, pressed: Bool, idle: Double) {
+        if !enabled || idle < 0.05 { hiding = false }
+        else if pressed && idle > 0.3 { hiding = true }
+        let target: CGFloat = hiding ? 0 : 1
+        alpha += (target - alpha) * CGFloat(1 - exp(-10 * dt))
+        if abs(alpha - target) < 0.005 { alpha = target }
+    }
+}
+
 final class Overlay: NSObject {
     let follower = Follower()
     private let cat = CatView(frame: .zero)
@@ -56,7 +74,9 @@ final class Overlay: NSObject {
     private let dotWin = overlayWindow(CGSize(width: 96, height: 96), level: 2002)
     private let dot = CALayer(), glyph = CALayer()
     private var link: CADisplayLink?, before: CFTimeInterval = 0, slow: Double = 0, tick = 0
-    private var counts: [UInt32] = [0, 0, 0], keys: UInt32 = 0, typingHidden = false, fade: CGFloat = 1
+    private var counts: [UInt32] = [0, 0, 0], keys: UInt32 = 0, fade = TypingFade()
+    private var nextMenuCheck: CFTimeInterval = 0
+    private var lastFrame: CGRect?, lastDot: CGPoint?
     private var scroll: CGFloat = 0, monitors: [Any] = [], volume: Float?, volumeEvent: Float?, busyUntil: CFTimeInterval = 0, menuOpen = false, observers: [NSObjectProtocol] = []
     private var arrowSig = "", glyphSig = ""
     let yarn = Yarn(), power = PowerLayer()
@@ -78,7 +98,10 @@ final class Overlay: NSObject {
 
     func start() {
         guard !running else { return }
-        running = true; before = 0
+        running = true; before = 0; slow = 0; tick = 0
+        fade = TypingFade(); lastFrame = nil; lastDot = nil
+        menuOpen = false; nextMenuCheck = 0; scroll = 0; volumeEvent = nil; busyUntil = 0
+        dotWin.alphaValue = 0
         counts = readCounts(); keys = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
         volume = SystemVolume.read(); arrowSig = Self.signature(NSCursor.arrow)
         follower.jump(to: CGPoint(x: NSEvent.mouseLocation.x + 60, y: NSEvent.mouseLocation.y + 30))
@@ -120,12 +143,17 @@ final class Overlay: NSObject {
     }
 
     /// Things that only need checking a few times a second.
-    private func slowPoll() {
+    private func slowPoll(_ now: CFTimeInterval) {
         if let v = SystemVolume.read() { if let o = volume, abs(o - v) > 0.004 { volumeEvent = v }; volume = v }
-        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-        menuOpen = list.contains { ($0[kCGWindowLayer as String] as? Int) == 101 }
+        guard !fade.hiding else { return }
+        // Enumerating all windows is expensive. Return to frequent checks on input.
+        if now >= nextMenuCheck || follower.idle < 1.5 || menuOpen {
+            let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+            menuOpen = list.contains { ($0[kCGWindowLayer as String] as? Int) == 101 }
+            nextMenuCheck = now + 1
+        }
         // Only the arrow is replaced. Text, hand and resize pointers carry meaning, so show those as they are.
-        if model.showDot, let c = NSCursor.currentSystem {
+        if model.hidePointer, model.showDot, let c = NSCursor.currentSystem {
             let sig = Self.signature(c)
             if sig != glyphSig {
                 glyphSig = sig
@@ -143,13 +171,13 @@ final class Overlay: NSObject {
     }
 
     @objc private func frame(_ l: CADisplayLink) {
-        let now = l.timestamp, dt = before == 0 ? 1 / 60.0 : min(0.05, now - before); before = now
+        let now = l.timestamp, dt = before == 0 ? 1 / 60.0 : min(0.1, now - before); before = now
+        guard dt > 0 else { return }
         tick += 1; slow += dt
-        if slow > 0.2 { slow = 0; if script == nil { slowPoll() } }
+        if slow >= 0.2 { slow = 0; if script == nil { slowPoll(now) } }
         var m: MouseSample
         if let s = script { scriptT += dt; guard let x = s(scriptT) else { NSApp.terminate(nil); return }; m = x } else { m = sample() }
 
-        if model.hidePointer, script == nil { if tick % 6 == 0 { SystemPointer.hide() } } else { SystemPointer.show() }
         let k = CGFloat(model.size) / 100
         follower.size = k; follower.allowSleep = model.naps
         let wasP = follower.pos
@@ -157,31 +185,48 @@ final class Overlay: NSObject {
         if script == nil, let c = follower.cue { model.sound(c) }
 
         // Step aside while typing, like the normal pointer does.
-        let kc = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
-        if kc != keys { keys = kc; if model.hideTyping, follower.idle > 0.3 { typingHidden = true } }
-        if follower.idle < 0.05 { typingHidden = false }
-        fade += ((typingHidden ? 0 : 1) - fade) * CGFloat(1 - exp(-10 * dt))
-        win.alphaValue = fade * CGFloat(model.opacity)
+        if script == nil {
+            let kc = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
+            fade.step(dt, enabled: model.hideTyping, pressed: kc != keys, idle: follower.idle)
+            keys = kc
+        }
+        if model.hidePointer && script == nil && !fade.hiding {
+            if !SystemPointer.hidden || tick % 6 == 0 { SystemPointer.hide() }
+        } else { SystemPointer.show() }
 
-        let q = k * follower.shrink
-        let sz = CGSize(width: CGFloat(canvasW) * k, height: CGFloat(canvasH) * k)
-        let o = CGPoint(x: follower.pos.x - CGFloat(originU.x) * k, y: follower.pos.y - CGFloat(originU.y) * k)
-        if q < k * 0.995 {     // smaller over menus: shrink the whole canvas around the feet
-            let r = follower.shrink
-            win.setFrame(CGRect(x: follower.pos.x - CGFloat(originU.x) * q, y: follower.pos.y - CGFloat(originU.y) * q, width: sz.width * r, height: sz.height * r), display: false)
-        } else if win.frame.size != sz { win.setFrame(CGRect(origin: o, size: sz), display: false) }
-        else if o != win.frame.origin { win.setFrameOrigin(o) }
-        cat.render(follower.anim, model.current)
-        power.step(dt, model.current, follower, k: q, alpha: win.alphaValue)
+        if fade.alpha == 0 {
+            // Hide the view, not the display-link window, so mouse input still wakes it.
+            if !cat.isHidden { cat.isHidden = true; power.hide() }
+        } else {
+            if cat.isHidden { cat.isHidden = false }
+            let alpha = fade.alpha * CGFloat(model.opacity)
+            if win.alphaValue != alpha { win.alphaValue = alpha }
+            let q = follower.shrink < 0.995 ? k * follower.shrink : k
+            let frame = CGRect(x: follower.pos.x - CGFloat(originU.x) * q, y: follower.pos.y - CGFloat(originU.y) * q,
+                               width: CGFloat(canvasW) * q, height: CGFloat(canvasH) * q)
+            // AppKit can round fractional frame sizes. Compare requested geometry.
+            if lastFrame != frame {
+                if lastFrame?.size != frame.size { win.setFrame(frame, display: false) }
+                else { win.setFrameOrigin(frame.origin) }
+                lastFrame = frame
+            }
+            let style = model.current
+            cat.render(follower.anim, style)
+            power.step(dt, style, follower, k: q, alpha: alpha)
+        }
 
-        let showDot = model.showDot && model.hidePointer && !typingHidden
-        dotWin.alphaValue = showDot ? 1 : 0
-        dotWin.setFrameOrigin(CGPoint(x: m.p.x - 48, y: m.p.y - 48))
+        let showDot = model.showDot && model.hidePointer && !fade.hiding && (script != nil || SystemPointer.hidden)
+        if showDot && lastDot != m.p {
+            dotWin.setFrameOrigin(CGPoint(x: m.p.x - 48, y: m.p.y - 48))
+            lastDot = m.p
+        }
+        let dotAlpha: CGFloat = showDot ? 1 : 0
+        if dotWin.alphaValue != dotAlpha { dotWin.alphaValue = dotAlpha }
         yarn.step(dt, pointer: m.p, held: m.left, catDrag: false)
 
         // Napping costs next to nothing: drop the frame rate when little is happening.
         let quiet = follower.idle > 1.5 && hypot(follower.pos.x - wasP.x, follower.pos.y - wasP.y) < 0.05 && !yarn.moving && !power.showing
-        let want: Float = follower.anim.act == .sleep && follower.idle > 45 ? 15 : (quiet ? 30 : 60)
+        let want: Float = quiet && follower.anim.act == .sleep && follower.idle > 45 ? 15 : (quiet ? 30 : 60)
         if l.preferredFrameRateRange.preferred != want { l.preferredFrameRateRange = CAFrameRateRange(minimum: min(15, want), maximum: want == 60 ? 120 : want, preferred: want) }
     }
 

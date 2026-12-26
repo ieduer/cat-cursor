@@ -23,7 +23,7 @@ final class Powers {
     private var bits: [Bit] = [], arcs: [Arc] = [], trail: [(p: CGPoint, t: Double, on: Bool)] = [], clock = 0.0, owed: CGFloat = 0, nextIdle = 1.5, strands: [[CGFloat]] = [], strandAt = 0.0
     private var kind = Power.none
     var empty: Bool { bits.isEmpty && arcs.isEmpty && !trail.contains { $0.on } }
-    func clear() { bits = []; arcs = []; trail = [] }
+    func clear() { bits = []; arcs = []; trail = []; owed = 0; strands = [] }
 
     private static func c(_ h: String, _ a: Float = 1) -> SIMD4<Float> { var x = NSColorCache.rgba(h); x.w = a; return x }
     private func r(_ a: CGFloat, _ b: CGFloat) -> CGFloat { .random(in: a...b) }
@@ -32,7 +32,11 @@ final class Powers {
     func step(_ dt: Double, _ power: Power, style s: Style, feet: CGPoint, k: CGFloat, act: Act, cue: Act?, paw: CGPoint, drift: CGVector = .zero, quiet: Bool = false) {
         if power != kind { clear(); kind = power }
         clock += dt
-        let d = CGFloat(dt), main = Self.c(s.accent), second = Self.c(s.accessoryColor)
+        guard power != .none else { return }
+        // Let previous particles expire, then do no work during a nap.
+        let dormant = quiet || (act == .sleep && cue == nil)
+        if dormant && empty { trail.removeAll(keepingCapacity: true); return }
+        let d = CGFloat(dt)
         for i in bits.indices {
             bits[i].age += dt; bits[i].v.dy -= bits[i].fall * k * d
             bits[i].p.x += (bits[i].v.dx + drift.dx) * d; bits[i].p.y += (bits[i].v.dy + drift.dy) * d
@@ -45,8 +49,9 @@ final class Powers {
         arcs.removeAll { $0.age >= $0.life }
         for i in trail.indices { trail[i].p.x += drift.dx * d; trail[i].p.y += drift.dy * d }
         trail.removeAll { clock - $0.t > 0.34 }
-        guard power != .none, !quiet else { return }
+        guard !dormant else { return }
 
+        let main = Self.c(s.accent), second = Self.c(s.accessoryColor)
         let last = trail.last?.p ?? feet, dx = feet.x - last.x, dy = feet.y - last.y, dist = hypot(dx, dy), speed = dist / max(d, 0.001) / k
         let fast = act == .run || (act == .drag || act == .walk) && speed > 170
         trail.append((feet, clock, fast))
@@ -71,7 +76,10 @@ final class Powers {
             }
         }
         // Lightning: the path just run, redrawn with new kinks many times a second.
-        if clock - strandAt > 0.045 { strandAt = clock; strands = (0..<4).map { _ in (0..<64).map { _ in r(-1, 1) } } }
+        if power == .lightning, strands.isEmpty || clock - strandAt > 0.045, trail.contains(where: { $0.on }) {
+            strandAt = clock
+            strands = (0..<4).map { _ in (0..<64).map { _ in r(-1, 1) } }
+        }
 
         // Tapping lets the power out.
         if let cue, [.leftPaw, .rightPaw, .bothPaws].contains(cue) { burst(paw, k, main, second, big: cue == .bothPaws ? 1.5 : 1, floor: feet.y) }

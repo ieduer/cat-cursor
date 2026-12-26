@@ -1,5 +1,8 @@
 # Cat Cursor
 
+For the local macOS branch, see the [build and recovery guide](OPERATIONS.md)
+and [verification results](PROJECT_STATE.md). The downloads below are upstream builds.
+
 Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fox. Or a bunny.
 
 ![Characters running and talking](docs/demo.gif)
@@ -55,7 +58,11 @@ Change the colours, pattern, eyes, ears, tail and accessories, use any emoji or 
 
 ## Build it yourself
 
-`./build.sh` builds the app, zips it and installs it in `~/Applications`. It needs Xcode's command line tools and nothing else.
+`./build.sh --local NEW_DIRECTORY` builds for this Mac without installing or zipping.
+`./build.sh` builds the universal app, zips it and installs it in `~/Applications`
+on first install. It leaves any existing installation in place. Use
+`./build.sh --no-install` for a universal build without installation.
+Building icons requires access to Metal and Xcode's command line tools.
 
 | File | What's in it |
 |---|---|

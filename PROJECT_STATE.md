@@ -1,0 +1,33 @@
+# Cat Cursor on this Mac
+
+Verified on 2026-12-26 at 06:34 UTC. The local branch `local/mac-1.3.1` is based
+on [ieduer/cat-cursor 1.3.1](https://github.com/ieduer/cat-cursor/commit/adaa24d51a9ce0a318a520942b54273c964d67bd).
+This is a local installation for Apple Silicon. There is no published release of these changes.
+
+The installed bundle is `~/Applications/Cat Cursor.app`, identifier `local.catcursor`.
+The signed executable's SHA-256 is
+`d4beabcb81660270f15756f839d3752f71bbf5c7ca8988fb661022747a191d5e`.
+The bundle matched the staged build byte for byte and passed strict signature verification.
+An ad hoc signature is local and carries no Apple notarization.
+
+## Acceptance
+
+- Swift 6.4.4 Command Line Tools, macOS 27.3, Apple M3 Pro. The original editor failed to compile with the missing SwiftUI State macro. The editor now uses the existing observable window state.
+- 99 passing logic checks and zero failures, including all 18 styles, silent sound playback, wake after typing, intentional deletion, and preservation of damaged styles.
+- Inspected scripted frames 1, 7, 11, 15, 23 and 31 of 32, plus the Style and Cursor tabs. The system pointer returned on test exit.
+- The installed app ran as a single background instance. Control-Option-Command-C removed both overlays and restored the arrow. A second press brought back both layers and hid the arrow. Left enabled without changing login registration.
+- Windows, Intel and public distribution were outside this local test.
+
+## Frame processing
+
+The [benchmark](Tests/FrameCost/main.swift) times 18,000 calls after one warm-up batch.
+These are medians of five batches on the same Mac. They exclude GPU drawing, the window server and application startup.
+
+| Work per batch | Original | Local |
+| --- | ---: | ---: |
+| Midnight rig, debug bones off | 32.50 ms | 15.95 ms |
+| Midnight power processing during sleep | 2.11 ms | 0.06 ms |
+| Emberfox power processing during sleep | 56.23 ms | 0.43 ms |
+
+The benchmark checksums matched between builds. Whole-system battery use was not measured.
+See [operations](OPERATIONS.md) for build, checks and removal.
