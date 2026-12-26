@@ -110,6 +110,41 @@ enum SelfTest {
                       (try? Data(contentsOf: backups[0])) == bad && Model(file: url).custom.count == 1)
             } catch { check("style storage", false, error.localizedDescription) }
         }
+        for (i, action) in [Act.leftPaw, .rightPaw, .bothPaws].enumerated() {
+            f = fresh(); f.anim.play(.sleep); f.anim.seek(45)
+            var m = at(500, 500)
+            if i == 0 { m.leftClicks = 1 } else if i == 1 { m.rightClicks = 1 } else { m.otherClicks = 1 }
+            for dt in [1.0/15, 1.0/120] {
+                f.step(dt, m)
+                let pose = f.anim.pose
+                check("first frame contact from sleep or repeat \(action) \(dt)",
+                      f.cue == action && (i == 1 || pose.fl.z < 8) && (i == 0 || pose.fr.z < 8) && pose.head.z < 48)
+            }
+        }
+        f = fresh()
+        var fastClick = at(960, 800); fastClick.leftClicks = 1
+        f.step(1.0 / 120, fastClick)
+        check("fast click catches the new point immediately", hypot(f.pos.x - 960, f.pos.y - 800) < 36)
+        for style in [Style.builtins[0]] + House.styles {
+            let f = buildRig(Pose(), style: style, heading: -2.3, eyes: Animator().eyes, spinner: -1, time: 0)
+            check("no outline \(style.name)", f.u.p1.y == 0)
+        }
+        check("nine house styles", Set(House.styles.map { $0.id }).count == 9)
+        for style in House.styles {
+            func rig(_ h: Float, _ time: Float) -> RigFrame {
+                let actor = Animator()
+                actor.seek(time)
+                return buildRig(actor.pose, style: style, heading: h, eyes: actor.eyes, spinner: -1, time: time)
+            }
+            let front = rig(-.pi/2, 0), side = rig(0, 0)
+            check("3D geometry \(style.name)", style.animal != .picture && front.prims.count == side.prims.count &&
+                  front.prims.contains { $0.info.x == Part.head.rawValue } &&
+                  front.prims.contains { $0.info.x == Part.acc.rawValue || $0.info.x == Part.white.rawValue || $0.info.x == Part.trim.rawValue } &&
+                  front.prims.allSatisfy { $0.a.x.isFinite && $0.b.z.isFinite && $0.a.w > 0 && $0.b.w > 0 } &&
+                  abs(front.head.x - side.head.x) > 10 && front.prims[0].a.z != side.prims[0].a.z)
+            let later = rig(-.pi/2, 0.26)
+            check("articulated \(style.name)", zip(front.prims, later.prims).contains { $0.b != $1.b })
+        }
         // Heroes
         check("six heroes", Style.builtins.filter { $0.power != .none }.count == 6)
         let old = #"{"pattern":1,"name":"Old","accent":"E5B437","accessory":"collar","fluff":1,"outline":"FAFAF7","ears":1,"word":"MEOW!","head":1,"emoji":"🐸","pupil":"15181C","eye":"F2D24B","accessoryColor":"D8392F","animal":"cat","eyeSize":1,"outlineWidth":1,"fur2":"59626F","pupilSize":0.8,"inner":"C8A3A6","nose":true,"chub":1,"tail":1,"id":"OLD","fur":"8E97A3"}"#

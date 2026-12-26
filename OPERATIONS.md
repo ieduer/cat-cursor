@@ -2,8 +2,26 @@
 
 This is the operating guide for the local macOS branch of ieduer/cat-cursor.
 The repository's [README](README.md) documents installation, controls, builds and settings.
-The GitHub download link in that file points at a different repository.
-Build this branch from source for the local version.
+The macOS 1.4.0 arm64 ZIP and SHA256SUMS.txt are distributed through ieduer/cat-cursor Releases.
+Use the matching source tag and verify the checksum before installation.
+Version v1.3.1-mac.1 is the preceding arm64 recovery package. Keep application data in place.
+
+## 2026-12-26 · Mouse presses and houses
+
+Both AppKit monitors and the display link use the same button counters. A down event
+renders at contact before the next scheduled frame. The display link still polls
+if an event is unavailable. The extra listener observes mouse downs only while
+the overlay runs and adds no new key monitoring or login configuration.
+
+The nine styles in Sources/House.swift follow the names and palettes of
+ieduer/bdfz-beasts 4017186. Geometry, articulation, shadows and lighting are
+rendered locally. There is no network or asset dependency on the game.
+To reproduce docs/houses.png, use the benchmark compile command below with
+Tests/HouseViews/main.swift as the driver and run it with an output PNG path.
+To publish, compare origin/main and the exact planned source, run the checks,
+package the signed app with ditto, verify a fresh extraction and SHA-256,
+push the exact commit, then create its release and read back both assets.
+Check the downloaded archive against the local candidate.
 
 ## Build and check
 
@@ -37,7 +55,7 @@ Run from that revision's root with the local branch's Tests directory as TESTS.
 
 ```zsh
 swiftc -O -wmo -target "$(uname -m)-apple-macos14.0" -o "$WORK/bench" \
-  Sources/{CatView,Effects,Follower,Model,Overlay,Pose,Powers,Renderer,Rig,Sounds,Still,Style}.swift \
+  Sources/{CatView,Effects,Follower,House,Model,Overlay,Pose,Powers,Renderer,Rig,Sounds,Still,Style}.swift \
   "$TESTS/FrameCost/main.swift"
 "$WORK/bench"
 ```
@@ -58,4 +76,4 @@ edit must first create a styles-unreadable-*.json backup. Quit the app before
 restoring a known good file and keep both versions until verified.
 For a first install, quit and move only the installed bundle to the Trash to revert.
 To reproduce the original app use commit adaa24d51a9ce0a318a520942b54273c964d67bd
-in an isolated checkout. Do not reset a working branch or republish the local build.
+in an isolated checkout. Keep published tags and prior recovery packages intact.

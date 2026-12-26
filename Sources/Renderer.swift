@@ -125,6 +125,56 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
     else if (part == 11) col = float3(.985, .98, .96) * mix(.9, 1.0, clamp(nrm.y + .8, 0.0, 1.0));
     if (part == 11 && u.p2.z < 5 && u.p3.w == 1) col = float3(.95, .75, .25) * mix(.8, 1.05, clamp(nrm.y + .7, 0.0, 1.0));
 
+    // House sculptures share the depth test and contact shadow. Give their
+    // secondary feathers, antlers and manes a diffuse key light and soft rim.
+    int house = int(u.p3.w);
+    if (house >= 2) {
+        if (part == 13) col = u.fur2.rgb;
+        if (part == 14) col = u.inner.rgb;
+        if (part == 15) col = float3(.12, .09, .14);
+        // Markings stay attached to the skull as the character turns.
+        if (part == 2 && hh > 0 && f > 0) {
+            float edge = aa / u.headC.w;
+            float2 temple = float2(abs(l), uu);
+            float3 cream = float3(1, .934, .772);
+            float3 ivory = float3(.997, .991, .963);
+            float2 brow = temple - float2(.46, .395);
+            float blaze = cover(abs(l) + .46 * abs(uu - .58) - .107, edge);
+            if (house == 2 || house == 3) {
+                col = mix(col, cream, cover(length(float2(l * .77, uu+.57)) - .41, edge));
+                col = mix(col, cream, .8 * cover(length(float2(brow.x, brow.y*2.1)) - .133,edge));
+            } else if (house == 4) {
+                col = mix(col, u.inner.rgb, cover(abs(uu - .10 - .24*abs(l)) - .155, edge) * smoothstep(.42,.8,abs(l)));
+            } else if (house == 5) {
+                col = mix(col, ivory, cover(.28 + uu - .15 *abs(l), edge));
+                col = mix(col, ivory, cover(length(temple-float2(.21,.51))-.062, edge));
+                col = mix(col, ivory, blaze);
+            } else if (house == 6) {
+                col = mix(col, u.fur2.rgb, cover(abs(brow.y - .31*brow.x + .046) - .061,edge) * cover(abs(brow.x) - .23,edge));
+            } else if (house == 7) {
+                float mask = .16 + .20 * cos(6.0*l) + uu;
+                col = mix(col, ivory, cover(mask,edge));
+                col = mix(col, ivory, cover(abs(l) + .39*abs(uu-.13) - .151,edge));
+                col = mix(col, u.inner.rgb, cover(length(float2(brow.x, (brow.y-.18*brow.x)*2.0)) - .134,edge));
+            } else if (house == 8) {
+                col = mix(col, ivory, cover(abs(l) + .22 * abs(uu-.4) - .14,edge));
+            } else if (house == 10) {
+                col = mix(col, u.acc.rgb, cover(abs(abs(l)-.48-.66*uu)-.067,edge) * smoothstep(.13,.39,uu));
+                col = mix(col, u.acc.rgb, blaze);
+            }
+        }
+        // Use a continuous normal for the cheeks and reduce the ribbing of
+        // segmented tails. A cool fill and a warm key separate overlapping limbs.
+        float3 N = normalize(nrm + float3(0,0,.001));
+        if (part == 2 && hh > 0) N = normalize(mix(N,hv,.83));
+        float key = saturate(dot(N, float3(-.46, .68, .57)) * .68 + .32);
+        float gloss = pow(saturate(dot(N,float3(-.38,.49,.784))), 13.0);
+        float rim = pow(1.0 - saturate(N.z), 2.0);
+        float3 pigment = col * mix(float3(.62,.64,.76), float3(1.11,1.058,.99), key);
+        pigment += float3(.083,.077,.064) * gloss + float3(.08,.083,.095) * rim;
+        col = mix(col, pigment, part == 9 ? .29 : 1.0);
+    }
+
     // Gently darker towards the ground, which gives light coats some volume
     col *= mix(float3(.945, .925, .90), float3(1), smoothstep(-3.0, -.6, (p.y - u.headC.y) / u.headC.w));
 
@@ -134,17 +184,27 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
 
     // Face
     if (isHead && hh > 0 && f > 0) {
-        float es = .245 * u.p2.w, ex = .43;
+        float es = .245 * u.p2.w, ex = house >= 2 ? .447 : .43;
         float2 e = float2(abs(l) - ex, uu - .03) / es; float fw = max(aa / u.headC.w / es * 1.1 / max(.3, abs(f)), .02);
         if (abs(l) < 1) {
             int mode = int(u.p1.z); float open = u.p1.w;
             if (mode == 0 && open < .25) mode = 2;
             if (mode == 0) {
                 float2 g = float2(e.x, e.y / mix(.4, 1.0, open)); float r = length(g);
-                col = mix(col, u.eye.rgb, cover(r - 1, fw));
-                col = mix(col, u.pupil.rgb, cover(r - u.p3.y, fw));
-                float gl = u.p3.y > .8 ? .24 : .15;                              // a glint, on the same side in both eyes
-                col = mix(col, float3(1), cover(length(g - float2(-.24, .30)) - gl, fw));
+                if (house >= 2) {
+                    float3 ink = mix(u.pupil.rgb, u.eye.rgb, .05);
+                    float3 iris = mix(ink, u.eye.rgb, .42 + .57 * smoothstep(-.27,.79,-g.y));
+                    col = mix(col, ink, cover(r-1.045, fw));
+                    col = mix(col, iris, cover(r-.92, fw));
+                    col = mix(col, ink, cover(length(g-float2(0,.11))-u.p3.y,fw));
+                    col = mix(col, float3(1), cover(length(g-float2(-.27,.39))-.216,fw));
+                    col = mix(col, float3(1,.95,.85), .83*cover(length(g-float2(.32,-.42))-.097,fw));
+                } else {
+                    col = mix(col, u.eye.rgb, cover(r - 1, fw));
+                    col = mix(col, u.pupil.rgb, cover(r - u.p3.y, fw));
+                    float gl = u.p3.y > .8 ? .24 : .15;                              // a glint, on the same side in both eyes
+                    col = mix(col, float3(1), cover(length(g - float2(-.24, .30)) - gl, fw));
+                }
             } else if (mode == 3) {
                 float r = length(e), a = atan2(e.y, e.x) / 6.28318 * (l > 0 ? 1 : -1);
                 float sp = abs(fract(r * 2.1 - a - u.view.w * 1.5) - .5) * 2;
@@ -184,9 +244,10 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
 
     float inside = cover(D, aa), ow = u.p1.y, rim = cover(D - ow, aa);
     float shadow = u.p3.x * (.85 * smoothstep(9.0, -12.0, S) + .75 * smoothstep(8.0, -5.0, contact));
-    float halo = .10 * smoothstep(ow + 3.5, ow, D);                             // keeps the white edge readable on white pages
+    float halo = ow > 0 ? .10 * smoothstep(ow + 3.5, ow, D) : 0;
     float4 c = float4(0, 0, 0, max(shadow, halo));
-    c = c * (1 - rim) + float4(u.outline.rgb, 1) * rim;
+    // With zero width a second coverage pass would still mix white into edge pixels.
+    if (ow > 0) c = c * (1 - rim) + float4(u.outline.rgb, 1) * rim;
     c = c * (1 - inside) + float4(col, 1) * inside;
     return c;
 }

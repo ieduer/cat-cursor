@@ -84,7 +84,11 @@ final class Follower {
         var speed: CGFloat = 0
         // Busy spinning or purring: stay put, but glide along if the pointer leaves.
         let pullIn = locked ? max(0, 1 - 90 / max(err, 1)) : 1
-        if pullIn > 0 {
+        if m.leftClicks + m.rightClicks + m.otherClicks > 0 {
+            // Place the paw on the new target even if the last movement outran the body.
+            pos = goal
+            velocity = 0
+        } else if pullIn > 0 {
             let f = CGFloat(1 - exp(-(m.left ? 22.0 : 11.0) * dt)) * pullIn
             pos.x += ex * f; pos.y += ey * f
             speed = err * f / CGFloat(dt)
@@ -99,13 +103,13 @@ final class Follower {
         if !m.left { downAt = nil; dragging = false } else if let d = downAt, hypot(m.p.x - d.x, m.p.y - d.y) > 6 { dragging = true }
         scrollIdle = m.scroll != 0 ? 0 : scrollIdle + dt
         let moving = unit > 26 || err > 9 * k
-        if let s = shake {
+        if m.leftClicks > 0 { anim.play(.leftPaw, restart: true); cue = .leftPaw }
+        else if m.rightClicks > 0 { anim.play(.rightPaw, restart: true); cue = .rightPaw }
+        else if m.otherClicks > 0 { anim.play(.bothPaws, restart: true); cue = .bothPaws }
+        else if let s = shake {
             if s == .fall { anim.heading = cos(anim.heading) <= 0 ? -2.75 : -0.4; wanted = anim.heading }
             anim.play(s, restart: true); cue = s
         }
-        else if m.leftClicks > 0 { anim.play(.leftPaw, restart: true); cue = .leftPaw }
-        else if m.rightClicks > 0 { anim.play(.rightPaw, restart: true); cue = .rightPaw }
-        else if m.otherClicks > 0 { anim.play(.bothPaws, restart: true); cue = .bothPaws }
         else if dragging { anim.play(.drag) }
         else if let v = m.volume {
             anim.loudness = v

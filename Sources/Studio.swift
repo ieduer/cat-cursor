@@ -84,7 +84,8 @@ enum Thumbs {
     static func image(_ s: Style) -> NSImage {
         let key = "\(s)"; if let i = cache[key] { return i }
         if cache.count > 150 { cache.removeAll() }
-        let crop = s.animal == .picture ? CGRect(x: 52, y: 40, width: 136, height: 136) : CGRect(x: 52, y: 38, width: 142, height: 142)
+        let crop = s.house != nil ? CGRect(x: 38, y: 30, width: 164, height: 164)
+            : (s.animal == .picture ? CGRect(x: 52, y: 40, width: 136, height: 136) : CGRect(x: 52, y: 38, width: 142, height: 142))
         let i = Still.image(s, heading: -2.2, scale: 1.4, crop: crop).map { NSImage(cgImage: $0, size: NSSize(width: 72, height: 72)) } ?? NSImage()
         cache[key] = i; return i
     }
@@ -182,8 +183,18 @@ struct StyleEditor: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack { Text("Name"); TextField("Name", text: bind(\.name)).textFieldStyle(.roundedBorder) }
             if s.isBuiltin { Text("Change anything to start your own copy.").font(.system(size: 11)).foregroundStyle(.secondary) }
-            Picker("Character", selection: Binding(get: { s.animal }, set: { a in model.edit { let old = $0.animal; if $0.word == old.word { $0.word = a.word }; $0.animal = a; if a == .fox { $0.fluff = 2.4 } else if old == .fox { $0.fluff = 1 } } })) { ForEach(Animal.allCases) { Text($0.label).tag($0) } }
-            if pic {
+            if s.house == nil {
+                Picker("Character", selection: Binding(get: { s.animal }, set: { a in model.edit { let old = $0.animal; if $0.word == old.word { $0.word = a.word }; $0.animal = a; $0.house = nil; if a == .fox { $0.fluff = 2.4 } else if old == .fox { $0.fluff = 1 } } })) { ForEach(Animal.allCases) { Text($0.label).tag($0) } }
+            }
+            if let house = s.house {
+                Text("九院爭鋒 · " + (House.styles.first { $0.house == house }?.name ?? s.name))
+                color("Main colour", \.fur)
+                color("Second colour", \.fur2)
+                color("Details", \.accessoryColor)
+                color("Eyes", \.eye)
+                Picker("Power", selection: bind(\.power)) { ForEach(Power.allCases) { Text($0.label).tag($0) } }
+                Button("Use my own picture…") { model.choosePicture() }
+            } else if pic {
                 HStack { Text("Emoji"); TextField("🐸", text: Binding(get: { s.emoji }, set: { v in model.edit { $0.emoji = v.last.map(String.init) ?? ""; $0.imageFile = nil } })).textFieldStyle(.roundedBorder).frame(width: 60); Spacer(); Button("Emoji list") { NSApp.orderFrontCharacterPalette(nil) } }
                 Button("Use my own picture…") { model.choosePicture() }
             } else {

@@ -11,7 +11,10 @@ enum Effects {
 
     static func draw(_ c: CGContext, _ a: Animator, _ f: RigFrame, _ s: Style, bones: Bool = false) {
         let t = CGFloat(a.t), head = CGPoint(x: CGFloat(f.head.x), y: CGFloat(f.head.y)), top = CGFloat(f.earTop.y)
-        let accent = NSColor(hex: s.accent), white = NSColor(hex: "FAFAF7")
+        let accent = NSColor(hex: s.accent)
+        func edge(_ alpha: CGFloat) -> NSColor {
+            s.outlineWidth > 0 ? NSColor(hex: s.outline).withAlphaComponent(alpha) : .clear
+        }
         c.setLineCap(.round); c.setLineJoin(.round)
         switch a.act {
         case .leftPaw, .rightPaw, .bothPaws:
@@ -22,13 +25,13 @@ enum Effects {
             for i in -2...2 {
                 let g = base + CGFloat(i) * 0.5, r0 = 9 + 7 * k, r1 = r0 + 7 * (1 - k * 0.6)
                 let u = CGPoint(x: cos(g), y: sin(g) * 0.75)
-                line(c, [CGPoint(x: p.x + u.x * r0, y: p.y + u.y * r0), CGPoint(x: p.x + u.x * r1, y: p.y + u.y * r1)], NSColor(white: 0.1, alpha: 1 - k), 1.7, halo: white.withAlphaComponent(0.8 * (1 - k)))
+                line(c, [CGPoint(x: p.x + u.x * r0, y: p.y + u.y * r0), CGPoint(x: p.x + u.x * r1, y: p.y + u.y * r1)], NSColor(white: 0.1, alpha: 1 - k), 1.7, halo: edge(0.8 * (1 - k)))
             }
         case .sleep where t > 1.2:
             for i in 0..<3 {
                 let k = ((t - 1.2) / 2.7 + CGFloat(i) / 3).truncatingRemainder(dividingBy: 1)
                 guard t - 1.2 > CGFloat(i) * 0.9 * 0 else { continue }
-                text(c, "Z", at: CGPoint(x: head.x + 12 + 17 * k + sin(k * 7) * 2, y: top + 2 + 36 * k), size: 9 + 9 * k, color: NSColor(white: 0.15, alpha: min(1, k * 6) * (1 - k)), halo: white, tilt: 0.15)
+                text(c, "Z", at: CGPoint(x: head.x + 12 + 17 * k + sin(k * 7) * 2, y: top + 2 + 36 * k), size: 9 + 9 * k, color: NSColor(white: 0.15, alpha: min(1, k * 6) * (1 - k)), halo: edge(1), tilt: 0.15)
             }
         case .meow:
             let pop = min(1, t / 0.13), out = max(0, (t - 0.88) / 0.22), k = (pop < 1 ? pop * 1.12 : 1) * (1 - out * 0.35)
@@ -51,7 +54,7 @@ enum Effects {
                 let k = t / 1.5 - CGFloat(i) * 0.16
                 guard k > 0, k < 1 else { continue }
                 let side: CGFloat = i % 2 == 0 ? 1 : -1
-                heart(c, CGPoint(x: head.x + side * (17 + CGFloat(i) * 4) + sin(k * 8) * 2, y: top - 8 + 34 * k), 5.5 + CGFloat(i % 3) * 1.6, accent.withAlphaComponent(1 - k * k), white.withAlphaComponent(1 - k * k))
+                heart(c, CGPoint(x: head.x + side * (17 + CGFloat(i) * 4) + sin(k * 8) * 2, y: top - 8 + 34 * k), 5.5 + CGFloat(i % 3) * 1.6, accent.withAlphaComponent(1 - k * k), edge(1 - k * k))
             }
             let v = sin(t * 45) * 1
             for side in [CGFloat(-1), 1] { for (i, r) in [CGFloat(46), 51].enumerated() {
@@ -63,7 +66,7 @@ enum Effects {
             let fade = min(1, (t - 0.8) * 5) * min(1, max(0, (2.6 - t) * 4))
             for i in 0..<5 {
                 let g = CGFloat(i) / 5 * 2 * .pi + t * 4
-                star(c, CGPoint(x: head.x + cos(g) * 23, y: head.y + 27 + sin(g) * 7), 4.2 + sin(g) * -1, accent.withAlphaComponent(fade), white.withAlphaComponent(fade))
+                star(c, CGPoint(x: head.x + cos(g) * 23, y: head.y + 27 + sin(g) * 7), 4.2 + sin(g) * -1, accent.withAlphaComponent(fade), edge(fade))
             }
         default: break
         }

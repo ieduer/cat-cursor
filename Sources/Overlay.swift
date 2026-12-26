@@ -106,9 +106,19 @@ final class Overlay: NSObject {
         volume = SystemVolume.read(); arrowSig = Self.signature(NSCursor.arrow)
         follower.jump(to: CGPoint(x: NSEvent.mouseLocation.x + 60, y: NSEvent.mouseLocation.y + 30))
         win.orderFrontRegardless(); dotWin.orderFrontRegardless()
-        let onScroll: (NSEvent) -> Void = { [weak self] e in self?.scroll += e.scrollingDeltaY == 0 ? e.scrollingDeltaX : e.scrollingDeltaY }
-        if let g = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel, handler: onScroll) { monitors.append(g) }
-        if let l = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel, handler: { onScroll($0); return $0 }) { monitors.append(l) }
+        let events: NSEvent.EventTypeMask = [.scrollWheel, .leftMouseDown, .rightMouseDown, .otherMouseDown]
+        let input: (NSEvent) -> Void = { [weak self] e in
+            guard let self, self.running, self.script == nil else { return }
+            if e.type == .scrollWheel {
+                self.scroll += e.scrollingDeltaY == 0 ? e.scrollingDeltaX : e.scrollingDeltaY
+            } else if let link = self.link, self.readCounts() != self.counts {
+                // sample() consumes the same counters as the display link. Whichever
+                // arrives first owns this press, even at the 15 Hz nap cadence.
+                self.frame(link)
+            }
+        }
+        if let g = NSEvent.addGlobalMonitorForEvents(matching: events, handler: input) { monitors.append(g) }
+        if let l = NSEvent.addLocalMonitorForEvents(matching: events, handler: { input($0); return $0 }) { monitors.append(l) }
         let nc = NSWorkspace.shared.notificationCenter
         observers = [nc.addObserver(forName: NSWorkspace.willLaunchApplicationNotification, object: nil, queue: .main) { [weak self] _ in self?.busyUntil = CACurrentMediaTime() + 12 },
                      nc.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] _ in self?.busyUntil = min(self?.busyUntil ?? 0, CACurrentMediaTime() + 0.8) }]
@@ -171,13 +181,14 @@ final class Overlay: NSObject {
     }
 
     @objc private func frame(_ l: CADisplayLink) {
-        let now = l.timestamp, dt = before == 0 ? 1 / 60.0 : min(0.1, now - before); before = now
+        let now = CACurrentMediaTime(), dt = before == 0 ? 1 / 60.0 : min(0.1, now - before); before = now
         guard dt > 0 else { return }
         tick += 1; slow += dt
-        if slow >= 0.2 { slow = 0; if script == nil { slowPoll(now) } }
         var m: MouseSample
         if let s = script { scriptT += dt; guard let x = s(scriptT) else { NSApp.terminate(nil); return }; m = x } else { m = sample() }
 
+        let pressed = m.leftClicks + m.rightClicks + m.otherClicks > 0
+        if !pressed && slow >= 0.2 { slow = 0; if script == nil { slowPoll(now) } }
         let k = CGFloat(model.size) / 100
         follower.size = k; follower.allowSleep = model.naps
         let wasP = follower.pos
@@ -187,6 +198,7 @@ final class Overlay: NSObject {
         // Step aside while typing, like the normal pointer does.
         if script == nil {
             let kc = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
+            if pressed { fade = TypingFade() }
             fade.step(dt, enabled: model.hideTyping, pressed: kc != keys, idle: follower.idle)
             keys = kc
         }

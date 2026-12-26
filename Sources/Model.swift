@@ -58,7 +58,7 @@ final class Model: ObservableObject {
         let p = NSOpenPanel(); p.allowedContentTypes = [.png, .jpeg, .gif, .webP, .heic, .tiff]; p.message = "Pick a picture. A PNG with a transparent background looks best."
         guard p.runModal() == .OK, let u = p.url else { return }
         let name = UUID().uuidString + "." + u.pathExtension
-        do { try FileManager.default.copyItem(at: u, to: Store.folder.appendingPathComponent(name)); edit { $0.animal = .picture; $0.imageFile = name } }
+        do { try FileManager.default.copyItem(at: u, to: Store.folder.appendingPathComponent(name)); edit { $0.animal = .picture; $0.house = nil; $0.imageFile = name } }
         catch { NSAlert(error: error).runModal() }
     }
 

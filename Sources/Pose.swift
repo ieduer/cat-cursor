@@ -111,6 +111,8 @@ final class Animator {
         }
         act = a; t = 0
         if a == .roll { rollAngle = 0 }
+        // Enter at contact, including after a nap. seek() still exposes the full windup for offline renders.
+        if a == .leftPaw || a == .rightPaw || a == .bothPaws { t = 0.10; snap() }
     }
     func snap() { pose = target(); motion = Pose.still }
     func seek(_ x: Float) { t = x; time = x; phase = x * gait; rollAngle = x * rollSpeed; wind = act == .run ? 1 : act == .walk ? 0.45 : 0; snap() }

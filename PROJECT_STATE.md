@@ -1,8 +1,23 @@
 # Cat Cursor on this Mac
 
-Verified on 2026-12-26 at 06:34 UTC. The local branch `local/mac-1.3.1` is based
+## 2026-12-26 07:04 UTC · Mac 1.4.0 (7)
+
+The Apple Silicon app installed in ~/Applications/Cat Cursor.app matched the
+signed local build. The binary SHA-256 is
+`a7036d7d7eadfbc5b908c5f0921f0f6010de102bf98aff6ce9bcc17a4b38b3a8`.
+The single background instance switched off and back on with the shortcut.
+The 153 logic checks include immediate contact from sleep and on repeat presses,
+fast movement to a new click target, articulated geometry for all nine houses,
+and zero default outlines for Midnight and the nine guardians. The visual checks
+covered six views per house, the gallery and samples of the 32-frame overlay.
+These are software frame checks. Display and input-device latency were not timed.
+Previous published recovery, settings and build steps are in [operations](OPERATIONS.md).
+
+## Historical 1.3.1 local verification at 06:34 UTC
+
+The local branch `local/mac-1.3.1` is based
 on [ieduer/cat-cursor 1.3.1](https://github.com/ieduer/cat-cursor/commit/adaa24d51a9ce0a318a520942b54273c964d67bd).
-This is a local installation for Apple Silicon. There is no published release of these changes.
+The later v1.3.1-mac.1 release preserves this build as a rollback.
 
 The installed bundle is `~/Applications/Cat Cursor.app`, identifier `local.catcursor`.
 The signed executable's SHA-256 is
@@ -10,7 +25,7 @@ The signed executable's SHA-256 is
 The bundle matched the staged build byte for byte and passed strict signature verification.
 An ad hoc signature is local and carries no Apple notarization.
 
-## Acceptance
+### Acceptance
 
 - Swift 6.4.4 Command Line Tools, macOS 27.3, Apple M3 Pro. The original editor failed to compile with the missing SwiftUI State macro. The editor now uses the existing observable window state.
 - 99 passing logic checks and zero failures, including all 18 styles, silent sound playback, wake after typing, intentional deletion, and preservation of damaged styles.
@@ -18,7 +33,7 @@ An ad hoc signature is local and carries no Apple notarization.
 - The installed app ran as a single background instance. Control-Option-Command-C removed both overlays and restored the arrow. A second press brought back both layers and hid the arrow. Left enabled without changing login registration.
 - Windows, Intel and public distribution were outside this local test.
 
-## Frame processing
+### Frame processing
 
 The [benchmark](Tests/FrameCost/main.swift) times 18,000 calls after one warm-up batch.
 These are medians of five batches on the same Mac. They exclude GPU drawing, the window server and application startup.

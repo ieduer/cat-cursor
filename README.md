@@ -1,13 +1,13 @@
 # Cat Cursor
 
-For the local macOS branch, see the [build and recovery guide](OPERATIONS.md)
-and [verification results](PROJECT_STATE.md). The downloads below are upstream builds.
+For this macOS edition, see the [build and recovery guide](OPERATIONS.md)
+and [verification results](PROJECT_STATE.md). The Windows download is the upstream build.
 
 Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fox. Or a bunny.
 
 ![Characters running and talking](docs/demo.gif)
 
-**[Download for Mac](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor.zip)** · macOS 14 or later, Apple Silicon and Intel
+**[Download for Mac](https://github.com/ieduer/cat-cursor/releases/download/v1.4.0/Cat-Cursor-Mac-arm64.zip)** · macOS 14 or later, Apple Silicon. Ad hoc signed, without Apple notarization.
 
 **[Download for Windows](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11, new and a little less tested
 
@@ -38,7 +38,14 @@ Clicks, scrolling, purring and dizzy falls have soft sound effects, and each ani
 
 It also has a ball of yarn you can throw around the screen (in the same menu).
 
-## 12 characters
+## 九院爭鋒 · 9 house guardians on Mac
+
+Open **Customize → Styles** and scroll past Emoji. From top to bottom the rows show 格物雄獅、致知龍、誠意蜂鳥、正心鹿、明德蒼鷹、至善北極狼、新民獨角獸、熙敬虎鯨、弘毅鳳凰.
+These are new articulated interpretations of 北大附中’s [九院爭鋒](https://github.com/ieduer/bdfz-beasts) guardians, rendered with Midnight’s Metal pipeline. All nine and Midnight ship without an outline. Drag in the preview to turn them. Press the left, right or middle button to strike immediately, even after a nap.
+
+![Front, three-quarter, side, rear and tap views](docs/houses.png)
+
+## 12 original characters
 
 ![The built-in characters](docs/characters.png)
 
