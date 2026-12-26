@@ -39,7 +39,7 @@ final class CatView: NSView {
         if pic { drawSticker(a, s) }
         let want = Effects.active(a) || (bones && !pic)
         if !pic || want {
-            let f = buildRig(a.pose, style: s, heading: a.heading + a.spin, eyes: a.eyes, spinner: a.act == .loading ? frac(a.time * 1.1) : -1, time: a.time, wind: a.wind, bones: bones && !pic, strike: a.strike)
+            let f = buildRig(a.pose, style: s, heading: a.heading + a.spin, eyes: a.eyes, spinner: a.act == .loading ? frac(a.time * 1.1) : -1, time: a.time, wind: a.wind, bones: bones && !pic, strike: a.strike, animation: a)
             if !pic { Renderer.shared.draw(f, in: metal) }
             if want { fx.paint = { Effects.draw($0, a, f, s, bones: bones && !pic) }; fx.setNeedsDisplay(); fx.displayIfNeeded() }
         }

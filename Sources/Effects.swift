@@ -5,6 +5,7 @@ enum Effects {
     static func active(_ a: Animator) -> Bool {
         switch a.act {
         case .leftPaw, .rightPaw, .bothPaws, .sleep, .meow, .purr, .fall: return true
+        case .loading: return a.house != nil
         default: return false
         }
     }
@@ -26,6 +27,13 @@ enum Effects {
                 let g = base + CGFloat(i) * 0.5, r0 = 9 + 7 * k, r1 = r0 + 7 * (1 - k * 0.6)
                 let u = CGPoint(x: cos(g), y: sin(g) * 0.75)
                 line(c, [CGPoint(x: p.x + u.x * r0, y: p.y + u.y * r0), CGPoint(x: p.x + u.x * r1, y: p.y + u.y * r1)], NSColor(white: 0.1, alpha: 1 - k), 1.7, halo: edge(0.8 * (1 - k)))
+            }
+        case .loading where a.house != nil:
+            for i in 0..<10 {
+                let angle = CGFloat(i)*0.62832 + t*6
+                let p = CGPoint(x:head.x+cos(angle)*6,y:top+4+sin(angle)*6)
+                c.setFillColor(accent.withAlphaComponent(CGFloat(i+1)/10).cgColor)
+                c.fillEllipse(in:CGRect(x:p.x-1.4,y:p.y-1.4,width:2.8,height:2.8))
             }
         case .sleep where t > 1.2:
             for i in 0..<3 {

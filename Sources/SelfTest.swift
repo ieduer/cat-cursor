@@ -133,42 +133,42 @@ enum SelfTest {
         }
         check("nine house styles", Set(House.styles.map { $0.id }).count == 9)
         for style in House.styles {
+            let house = style.house!
+            let src = house.resource("webp").flatMap { CGImageSourceCreateWithURL($0 as CFURL,nil) }
+            let dims = src.flatMap { CGImageSourceCopyPropertiesAtIndex($0,0,nil) as? [CFString:Any] }
+            let volume = house.resource("volume").flatMap { try? Data(contentsOf:$0) }
+            check("paint and depth " + style.name, house.icon != nil &&
+                  dims?[kCGImagePropertyPixelWidth] as? Int == 3456 &&
+                  dims?[kCGImagePropertyPixelHeight] as? Int == 3456 && volume?.count == 768*768)
+            var strokes = Set<Int>()
             for act in Act.allCases {
                 let actor = Animator()
-                actor.house = style.house
+                actor.house = house
                 actor.play(act)
                 var valid = true, moving = false
-                var prior: RigFrame?
-                for _ in 0..<Int((act.duration ?? 1.5) * 60) {
+                var prior: [P4]?
+                for i in 0..<Int((act.duration ?? 1.5) * 60) {
                     actor.step(1.0/60)
                     let frame = buildRig(actor.pose, style: style, heading: -2.3 + actor.spin,
                                          eyes: actor.eyes, spinner: act == .loading ? frac(actor.time) : -1,
-                                         time: actor.time, wind: actor.wind, bones: true, strike: actor.strike)
-                    valid = valid && !frame.bones.isEmpty && frame.prims.allSatisfy {
-                        simd_length_squared($0.a).isFinite && simd_length_squared($0.b).isFinite
+                                         time: actor.time, wind: actor.wind, bones: true, strike: actor.strike, animation: actor)
+                    guard let a = frame.painted else { valid = false; break }
+                    valid = valid && !frame.bones.isEmpty && a.track.allSatisfy { simd_length_squared($0).isFinite }
+                    valid = valid && a.cell.x >= 0 && a.cell.x < 144 && a.cell.w > 0
+                    if i == 0 && [.leftPaw,.rightPaw,.bothPaws].contains(act) {
+                        valid = valid && a.contact.z == 1
+                        strokes.insert(Int(a.cell.x))
                     }
-                    if let previous = prior {
-                        valid = valid && previous.prims.count == frame.prims.count
-                        moving = moving || zip(previous.prims, frame.prims).contains { $0.b != $1.b }
-                    }
-                    prior = frame
+                    if let previous = prior { moving = moving || previous != a.track }
+                    prior = a.track
                 }
                 check("skeleton \(style.id) \(act.rawValue)", valid && moving)
             }
-            func rig(_ h: Float, _ time: Float) -> RigFrame {
-                let actor = Animator()
-                actor.house = style.house
-                actor.seek(time)
-                return buildRig(actor.pose, style: style, heading: h, eyes: actor.eyes, spinner: -1, time: time)
-            }
-            let front = rig(-.pi/2, 0), side = rig(0, 0)
-            check("3D geometry \(style.name)", style.animal != .picture && front.prims.count == side.prims.count &&
-                  front.prims.contains { $0.info.x == Part.head.rawValue } &&
-                  front.prims.contains { $0.info.x == Part.acc.rawValue || $0.info.x == Part.white.rawValue || $0.info.x == Part.trim.rawValue } &&
-                  front.prims.allSatisfy { $0.a.x.isFinite && $0.b.z.isFinite && $0.a.w > 0 && $0.b.w > 0 } &&
-                  abs(front.head.x - side.head.x) > 10 && front.prims[0].a.z != side.prims[0].a.z)
-            let later = rig(-.pi/2, 0.26)
-            check("articulated \(style.name)", zip(front.prims, later.prims).contains { $0.b != $1.b })
+            check("distinct contact exposures " + style.name, strokes == Set([11,85,38]))
+            let f = buildRig(Pose(),style:style,heading:0,eyes:.open,spinner:-1,time:0)
+            let g = buildRig(Pose(),style:style,heading:1,eyes:.open,spinner:-1,time:0)
+            check("3D turn " + style.name, f.painted?.rotation.x != g.painted?.rotation.x &&
+                  f.painted?.cell.x == 120 && g.painted?.cell.x == 120 && f.prims.isEmpty)
         }
         // Heroes
         check("six heroes", Style.builtins.filter { $0.power != .none }.count == 6)

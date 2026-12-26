@@ -28,15 +28,18 @@ struct RigFrame {
     var prims: [Prim] = []
     var u = Uniforms()
     var head = V2(), earTop = V2(), paw = V2()
+    var painted: PaintedPose?
     var bones: [[V2]] = []
 }
 
 func projectGround(_ x: Float, _ y: Float) -> V2 { V2(x, y * camS) }
 
-func buildRig(_ input: Pose, style s: Style, heading: Float, eyes: EyeMode, spinner: Float, time: Float, shadow: Float = 1, wind: Float = 0, bones: Bool = false, strike hit: Float = 0) -> RigFrame {
+func buildRig(_ input: Pose, style s: Style, heading: Float, eyes: EyeMode, spinner: Float, time: Float, shadow: Float = 1, wind: Float = 0, bones: Bool = false, strike hit: Float = 0, animation: Animator? = nil) -> RigFrame {
     var pose = input
     s.house?.adapt(&pose, time: time, wind: wind, hit: hit)
-    let airborne = s.house?.airborne == true
+    if let house = s.house {
+        return house.frame(pose,s,heading,time,wind,hit,animation,shadow,bones)
+    }
     var out = RigFrame()
     out.prims.reserveCapacity(48)
     let ch = cos(heading), sh = sin(heading)
@@ -77,18 +80,18 @@ func buildRig(_ input: Pose, style s: Style, heading: Float, eyes: EyeMode, spin
     let cyaw = cos(pose.headYaw), syaw = sin(pose.headYaw), cp = cos(pose.headPitch), sp = sin(pose.headPitch), cr2 = cos(pose.headRoll), sr = sin(pose.headRoll)
     let F = V3(cyaw * cp, syaw * cp, sp), L0 = V3(-syaw, cyaw, 0), U0 = simd_cross(F, L0)
     let L = L0 * cr2 + U0 * sr, U = U0 * cr2 - L0 * sr
-    let hs = s.head * (s.house == nil ? 1.1 : 1.16)
+    let hs = s.head * 1.1
     func H(_ f: Float, _ l: Float, _ u: Float) -> V3 { pose.head + (F * f + L * l + U * u) * hs }
     let neckEnd = simd_mix(pose.chest, pose.head, V3(repeating: 0.6))
     add(pose.chest, cr * 0.92, neckEnd, 13 * hs, .neck, k: 9, up: dorsal)
     let R = 19 * hs
     add(H(-1.5, 0, 2), 18 * hs, H(3, 0, -3), 16 * hs, .head, k: 8, up: U)
     if s.animal == .fox || s.animal == .dog { add(H(8, 0, -6), 10 * hs, H(s.animal == .fox ? 23 : 19, 0, -7), (s.animal == .fox ? 3.2 : 7) * hs, .muzzle, k: 5, up: U) }
-    if s.animal == .bear && s.house == nil { add(H(8, 0, -6), 9 * hs, H(15, 0, -6), 7 * hs, .muzzle, k: 3, up: U) }
+    if s.animal == .bear { add(H(8, 0, -6), 9 * hs, H(15, 0, -6), 7 * hs, .muzzle, k: 3, up: U) }
 
     // Ears
     let e = s.ears, back = pose.earBack
-    for side in [Float(1), -1] where !airborne && s.house != .zhengxin {
+    for side in [Float(1), -1] {
         switch s.animal {
         case .bunny:
             let flop = 0.12 + back * 0.7
@@ -114,14 +117,12 @@ func buildRig(_ input: Pose, style s: Style, heading: Float, eyes: EyeMode, spin
         let bend: Float = front ? -2 : 4
         let knee = simd_mix(root, paw, V3(repeating: 0.52)) + V3(bend, 0, 0)
         let foot = paw + V3(3.2, 0, 0)
-        let hoof = s.house?.hooves == true
-        let girth: Float = hoof ? 4.3 : 6.7
-        add(root, hoof ? 6 : (front ? 8 : 9.4), knee, girth, front ? .foreleg : .hindleg, k: 6, t1: 0.5)
-        add(knee, girth, paw, hoof ? 3.4 : 6, front ? .forelow : .hindlow, k: 4, t0: 0.5)
-        add(paw, hoof ? 4 : 6.2, foot, hoof ? 4.5 : 6, hoof ? .acc : .paw, k: 2)
+        add(root, front ? 8 : 9.4, knee, 6.7, front ? .foreleg : .hindleg, k: 6, t1: 0.5)
+        add(knee, 6.7, paw, 6, front ? .forelow : .hindlow, k: 4, t0: 0.5)
+        add(paw, 6.2, foot, 6, .paw, k: 2)
         if bones { out.bones.append([flat(root), flat(knee), flat(paw), flat(foot)]) }
     }
-    if !airborne {
+    do {
         leg(pose.chest + V3(0, 6, -3), pose.fl, front: true); leg(pose.chest + V3(0, -6, -3), pose.fr, front: true)
         leg(pose.hip + V3(-1, 7, -3), pose.hl, front: false); leg(pose.hip + V3(-1, -7, -3), pose.hr, front: false)
     }
@@ -129,11 +130,11 @@ func buildRig(_ input: Pose, style s: Style, heading: Float, eyes: EyeMode, spin
     // Tail
     var tp = pose.hip + pose.tailBase, el = pose.tailUp, sd = pose.tailSide
     var tailBones = bones ? [flat(pose.hip), flat(tp)] : []
-    let short = s.animal == .bunny || (s.animal == .bear && s.house != .gewu) || s.house == .zhengxin
-    if !airborne && short {
+    let short = s.animal == .bunny || s.animal == .bear
+    if short {
         let n = pose.hip + V3(-hr * 0.95, 0, 4)
         add(n, 7 * s.tail, n + V3(-1, 0, 1), 7 * s.tail, s.animal == .bunny ? .white : .tail, k: 1)
-    } else if !airborne {
+    } else {
         let n = 18, seg = 60 * s.tail * (1 - pose.tuck * 0.55) / Float(n)
         for i in 0..<n {
             let dir = V3(-cos(el) * cos(sd), cos(el) * sin(sd), sin(el))
@@ -141,21 +142,16 @@ func buildRig(_ input: Pose, style s: Style, heading: Float, eyes: EyeMode, spin
             if !rolling { q.z = max(q.z, 4.5) }
             let t0 = Float(i) / Float(n), t1 = Float(i + 1) / Float(n)
             func rad(_ t: Float) -> Float {
-                let thin: Float = s.house == .zhizhi ? 10 - 7.5*t : 5.2 - 2.2*t
+                let thin: Float = 5.2 - 2.2*t
                 return thin + (s.fluff - 1) * 4.2 * sin(.pi * min(1, 0.12 + t * 0.86)) + (t == 0 ? 0.8 : 0)
             }
-            add(tp, rad(t0), q, rad(t1), s.house == .xinmin ? .trim : .tail, k: i == 0 ? 7 : 1.5, up: V3(-1, 0, 0), t0: t0, t1: t1)
+            add(tp, rad(t0), q, rad(t1), .tail, k: i == 0 ? 7 : 1.5, up: V3(-1, 0, 0), t0: t0, t1: t1)
             tp = q
             if bones { tailBones.append(flat(q)) }
             // Curls more towards the tip, with a slow wave running down it.
             let u = Float(i) / Float(n - 1), share = 7 / Float(n) * (0.55 + 0.9 * u)
             el += pose.tailCurl * 1.16 * share; sd += (pose.tailSideCurl + pose.tailWave * sin(time * 3.2 - u * 3.4)) * share
         }
-    }
-
-    s.house?.details(pose, head: H, time: time, wind: wind, hit: hit, tail: tp) { a, ra, b, rb, part in
-        add(a, ra, b, rb, part, k: min(6, min(ra, rb) * 0.82))
-        if bones { out.bones.append([flat(a), flat(b)]) }
     }
 
     // Accessories
@@ -203,17 +199,13 @@ func buildRig(_ input: Pose, style s: Style, heading: Float, eyes: EyeMode, spin
     let furC = NSColorCache.rgba(s.fur), lum = simd_dot(V3(furC.x, furC.y, furC.z), V3(0.3, 0.59, 0.11))
     out.u.headC = SIMD4(hc, R)
     out.u.headF = SIMD4(viewDir(F), 0); out.u.headL = SIMD4(viewDir(L), 0); out.u.headU = SIMD4(viewDir(U), 0)
-    if s.house != nil {
-        out.u.headF.w = max(-0.19, min(0.19, pose.headYaw*0.39))
-        out.u.headL.w = max(-0.15, min(0.15, (pose.headPitch-0.27)*0.4))
-    }
     out.u.fur = furC; out.u.fur2 = NSColorCache.rgba(s.fur2); out.u.eye = NSColorCache.rgba(s.eye); out.u.pupil = NSColorCache.rgba(s.pupil)
     out.u.outline = NSColorCache.rgba(s.outline); out.u.inner = NSColorCache.rgba(s.inner); out.u.acc = NSColorCache.rgba(s.accessoryColor)
     let l3 = V3(furC.x, furC.y, furC.z)
     out.u.line = SIMD4(lum < 0.25 ? l3 + (V3(repeating: 1) - l3) * 0.26 : l3 * 0.72, 1)
     out.u.p1 = SIMD4(Float(s.pattern.rawValue), 3.4 * s.outlineWidth, eyes.rawValue, pose.eyeOpen)
-    out.u.p2 = SIMD4(pose.mouth, spinner, s.nose ? 1 : 0, s.eyeSize * (s.house == nil ? 1 : 1.10))
-    out.u.p3 = SIMD4(0.17 * shadow, s.pupilSize, Float(Animal.allCases.firstIndex(of: s.animal)!), s.house == nil ? 0 : 2)
+    out.u.p2 = SIMD4(pose.mouth, spinner, s.nose ? 1 : 0, s.eyeSize)
+    out.u.p3 = SIMD4(0.17 * shadow, s.pupilSize, Float(Animal.allCases.firstIndex(of: s.animal)!), 0)
     out.u.view.z = Float(out.prims.count); out.u.view.w = time
     out.head = V2(hc.x, hc.y)
     let e1 = flat(H(-4, 13, 38)), e2 = flat(H(-4, -13, 38))

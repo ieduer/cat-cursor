@@ -15,7 +15,7 @@ enum Still {
             return c.makeImage()
         }
         var p = a.pose; tweak?(&p)
-        let f = buildRig(p, style: s, heading: heading + a.spin, eyes: a.eyes, spinner: act == .loading ? frac(t) : -1, time: t, shadow: shadow, wind: a.wind, bones: bones, strike: a.strike)
+        let f = buildRig(p, style: s, heading: heading + a.spin, eyes: a.eyes, spinner: act == .loading ? frac(t) : -1, time: t, shadow: shadow, wind: a.wind, bones: bones, strike: a.strike, animation: a)
         if let g = Renderer.shared.image(f, crop: crop, scale: scale) { c.draw(g, in: crop) }
         Effects.draw(c, a, f, s, bones: bones)
         return c.makeImage()
@@ -24,7 +24,8 @@ enum Still {
     /// Just the head, for icons.
     static func head(_ s: Style, px: CGFloat) -> CGImage? {
         if s.animal == .picture { return Sticker.image(s) }
-        let tall: CGFloat = s.house != nil ? 100 : (s.animal == .bunny ? 106 : 78), side = tall
+        if let house = s.house { return house.icon }
+        let tall: CGFloat = s.animal == .bunny ? 106 : 78, side = tall
         return image(s, act: .sit, heading: -1.75, scale: px / side, crop: CGRect(x: 120 - side / 2, y: 58 + 34, width: side, height: side), shadow: 0) { $0.headPitch = 0.3; $0.headRoll = 0.1; $0.eyeOpen = 1; $0.earBack = 0 }
     }
 

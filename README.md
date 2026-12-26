@@ -7,7 +7,7 @@ Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fo
 
 ![Characters running and talking](docs/demo.gif)
 
-**[Download for Mac](https://github.com/ieduer/cat-cursor/releases/download/v1.4.1/Cat-Cursor-Mac-arm64.zip)** · macOS 14 or later, Apple Silicon. Ad hoc signed, without Apple notarization.
+**[Download for Mac](https://github.com/ieduer/cat-cursor/releases/download/v1.4.2/Cat-Cursor-Mac-arm64.zip)** · macOS 14 or later, Apple Silicon. Ad hoc signed, without Apple notarization.
 
 **[Download for Windows](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11, new and a little less tested
 
@@ -40,12 +40,15 @@ It also has a ball of yarn you can throw around the screen (in the same menu).
 
 ## 九院爭鋒 · 9 house guardians on Mac
 
-Open **Customize → Styles** and scroll past Emoji. Below Midnight, the rows show 格物雄獅、致知龍、誠意蜂鳥、正心鹿、明德蒼鷹、至善北極狼、新民獨角獸、熙敬虎鯨、弘毅鳳凰.
-These are new articulated interpretations of 北大附中’s [九院爭鋒](https://github.com/ieduer/bdfz-beasts) guardians, rendered with Midnight’s Metal pipeline. All nine and Midnight ship without an outline. Drag in the preview to turn them. Press the left, right or middle button to strike immediately, even after a nap.
+Open **Customize → Styles** and scroll past Emoji. The rows below Midnight show 格物雄獅、致知龍、誠意蜂鳥、正心鹿、明德蒼鷹、至善北極狼、新民獨角獸、熙敬虎鯨、弘毅鳳凰.
 
-[Watch the nine guardians move](https://github.com/ieduer/cat-cursor/releases/download/v1.4.1/House-Motion.mp4) · 10 seconds, silent
+The Mac build carries the full painted sequences from [九院爭鋒](https://github.com/ieduer/bdfz-beasts/tree/4017186/public/cels). Each guardian has 144 transparent paintings. Metal projects each one onto a two-sided relief mesh. The silhouette determines thickness, while the head, wings, feet and tail respond to Midnight’s motion springs. Drag the preview to change the viewing angle. The opposite direction uses the mirrored painting. The original artwork supplies a profile view, so a separately painted back is unavailable.
 
-![Front, three-quarter, side, rear and tap views](docs/houses.png)
+All 16 actions are available. Left, right and middle clicks start at three different contact frames. There is no added outline by default. The first three views below hold the same painting while the camera turns.
+
+[Watch the nine guardians move](https://github.com/ieduer/cat-cursor/releases/download/v1.4.2/House-Motion.mp4) · 10 seconds, silent
+
+![Three views of one exposure, movement and tap views](docs/houses.png)
 
 ## 12 original characters
 

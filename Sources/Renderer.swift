@@ -125,24 +125,6 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
     else if (part == 11) col = float3(.985, .98, .96) * mix(.9, 1.0, clamp(nrm.y + .8, 0.0, 1.0));
     if (part == 11 && u.p2.z < 5 && u.p3.w == 1) col = float3(.95, .75, .25) * mix(.8, 1.05, clamp(nrm.y + .7, 0.0, 1.0));
 
-    // Continuous colour across fused limbs. Only the emblematic details
-    // use a second tone. No per-bone highlights or extra contour pass.
-    if (u.p3.w == 2) {
-        if (part != 8) col = u.fur.rgb;
-        if (part == 10) col = u.acc.rgb;
-        if (part == 11) col = mix(u.fur.rgb, float3(1), .65);
-        if (part == 13) col = u.fur2.rgb;
-        if (part == 14) col = u.inner.rgb;
-        if (part == 15) col = u.pupil.rgb;
-        // One subtle highlight across the whole face, independent of its component bones.
-        if (isHead && hh > 0) {
-            float diffuse = saturate(dot(hv,float3(-.43,.65,.62)));
-            col *= .87 + .24 * diffuse;
-        }
-        float height = (p.y-u.headC.y)/u.headC.w;
-        col *= mix(float3(.80,.82,.88), float3(1.06,1.04,1), smoothstep(-2.2,1.1,height));
-    }
-
     // Gently darker towards the ground, which gives light coats some volume
     col *= mix(float3(.945, .925, .90), float3(1), smoothstep(-3.0, -.6, (p.y - u.headC.y) / u.headC.w));
 
@@ -223,6 +205,7 @@ final class Renderer {
     let device: MTLDevice
     private let queue: MTLCommandQueue
     private let pipe: MTLRenderPipelineState
+    private lazy var surface = PaintedRenderer(device)
 
     private init() {
         guard let d = MTLCreateSystemDefaultDevice(), let q = d.makeCommandQueue() else { fatalError("Metal is not available on this Mac") }
@@ -238,6 +221,9 @@ final class Renderer {
 
     private func encode(_ f: RigFrame, to tex: MTLTexture, scale: Float, offset: V2 = V2()) -> MTLCommandBuffer? {
         guard let cb = queue.makeCommandBuffer() else { return nil }
+        if let paint = f.painted {
+            return surface.encode(paint, cb, tex, scale, offset) ? cb : nil
+        }
         let rp = MTLRenderPassDescriptor()
         rp.colorAttachments[0].texture = tex; rp.colorAttachments[0].loadAction = .clear; rp.colorAttachments[0].storeAction = .store
         guard let e = cb.makeRenderCommandEncoder(descriptor: rp) else { return nil }

@@ -2,9 +2,9 @@
 
 This is the operating guide for the local macOS branch of ieduer/cat-cursor.
 The repository's [README](README.md) documents installation, controls, builds and settings.
-The macOS 1.4.1 arm64 ZIP and SHA256SUMS.txt are distributed through ieduer/cat-cursor Releases.
+The macOS 1.4.2 arm64 ZIP, House-Motion.mp4 and SHA256SUMS.txt are distributed through ieduer/cat-cursor Releases.
 Use the matching source tag and verify the checksum before installation.
-Version v1.4.0 is the preceding arm64 recovery package. Keep application data in place.
+Version v1.4.1 is the preceding arm64 recovery package. Keep application data in place.
 
 ## 2026-12-26 · Mouse presses and houses
 
@@ -13,19 +13,33 @@ renders at contact before the next scheduled frame. The display link still polls
 if an event is unavailable. The extra listener observes mouse downs only while
 the overlay runs and adds no new key monitoring or login configuration.
 
-The nine styles in Sources/House.swift follow the names and visual motifs of
-ieduer/bdfz-beasts 4017186. Geometry, articulation, shadows and lighting are
-rendered locally. There is no network or asset dependency on the game.
+Version 1.4.2 (9) uses the original transparent artwork from ieduer/bdfz-beasts
+4017186. The checked-in Beasts directory is the runtime asset authority. The app
+runs offline. Scripts/house-atlas.py reads the original public/cels and motion
+files using local Chrome and Playwright. Run it with the absolute public path
+and a fresh output directory. In an isolated checkout use that output as Beasts
+and run Scripts/house-volume.py to compute each 768 × 768 depth atlas.
+Compare the 144 paintings and depth coverage per house before accepting changes.
+WebP compression can vary by Chrome version. Never rebuild in the release step.
+
+Painted.swift maps the 16 actions to the six painted sequences, with measured
+contacts at slots 11, 85 and 38. PaintedRenderer.swift deforms the two sides
+of a 64 × 64 grid with a depth buffer, a moving light response and premultiplied
+alpha. View changes are limited to a relief and a facing flip. The unpainted
+back, hidden surfaces and any unrecorded poses are not reconstructed. The
+bones button shows the main control guides. No login changes are required.
+The Cat Cursor web exporter must copy the same paint and depth files.
+
 To reproduce docs/houses.png, use the benchmark compile command below with
 Tests/HouseViews/main.swift as the driver and run it with an output PNG path.
 For the motion reel, substitute Tests/HouseMotion/main.swift, specify a new
-output directory and encode f%04d.png at 30 fps. The footage shows the live
+output directory, set CATCURSOR_REEL=1 for that offline executable to keep all nine textures resident, and encode f%04d.png at 30 fps. The footage shows the live
 spring model in motion. Run --logictest in an isolated settings directory
 to check all 144 guardian and action pairs. Export site rigs from the same
 commit using the blog repository's scripts/midnight/render.zsh.
 To publish, compare origin/main and the exact planned source, run the checks,
 package the signed app with ditto, verify a fresh extraction and SHA-256,
-push the exact commit, then create its release and read back both assets.
+push the exact commit, then create its release and read back all three assets.
 Check the downloaded archive against the local candidate.
 
 ## Build and check
@@ -60,7 +74,7 @@ Run from that revision's root with the local branch's Tests directory as TESTS.
 
 ```zsh
 swiftc -O -wmo -target "$(uname -m)-apple-macos14.0" -o "$WORK/bench" \
-  Sources/{CatView,Effects,Follower,House,Model,Overlay,Pose,Powers,Renderer,Rig,Sounds,Still,Style}.swift \
+  Sources/{CatView,Effects,Follower,House,Model,Overlay,Painted,PaintedRenderer,Pose,Powers,Renderer,Rig,Sounds,Still,Style}.swift \
   "$TESTS/FrameCost/main.swift"
 "$WORK/bench"
 ```

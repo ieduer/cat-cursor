@@ -36,7 +36,7 @@ for frame in 0..<300 {
             a.heading = next
             a.step(1.0/60); a.step(1.0/60)
             let f = buildRig(a.pose, style: s, heading: a.heading+a.spin, eyes: a.eyes,
-                             spinner: -1, time: a.time, wind: a.wind, strike: a.strike)
+                             spinner: -1, time: a.time, wind: a.wind, strike: a.strike, animation: a)
             let x = 300 * (j%3), y = 264 * (2-j/3)
             let g = Renderer.shared.image(f, crop: crop, scale: scale)!
             context.saveGState()

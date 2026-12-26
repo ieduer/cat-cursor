@@ -85,6 +85,7 @@ enum Thumbs {
     static func image(_ s: Style) -> NSImage {
         let key = "\(s)"; if let i = cache[key] { return i }
         if cache.count > 150 { cache.removeAll() }
+        if let image = s.house?.icon { return NSImage(cgImage: image, size: NSSize(width: 72,height: 72)) }
         let crop = s.house != nil ? CGRect(x: 38, y: 30, width: 164, height: 164)
             : (s.animal == .picture ? CGRect(x: 52, y: 40, width: 136, height: 136) : CGRect(x: 52, y: 38, width: 142, height: 142))
         let i = Still.image(s, heading: -2.2, scale: 1.4, crop: crop).map { NSImage(cgImage: $0, size: NSSize(width: 72, height: 72)) } ?? NSImage()
@@ -192,7 +193,7 @@ struct StyleEditor: View {
                 color("Main colour", \.fur)
                 color("Details", \.accessoryColor)
                 color("Second colour", \.fur2)
-                color("Eyes", \.eye)
+                color("Highlights", \.eye)
                 Picker("Power", selection: bind(\.power)) { ForEach(Power.allCases) { Text($0.label).tag($0) } }
                 Button("Use my own picture…") { model.choosePicture() }
             } else if pic {

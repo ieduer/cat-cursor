@@ -1,6 +1,18 @@
 # Cat Cursor on this Mac
 
-## 2026-12-26 07:15 UTC · Mac 1.4.1 (8)
+## 2026-12-26 07:43 UTC · Mac 1.4.2 (9)
+
+The Apple Silicon executable SHA-256 is
+`e55ab92eeff3f9f4ea47827464c62c4a8473da4320050434cf439b837fbd48d6`.
+The signed archive survived extraction. All 316 logic checks passed, including
+144 guardian/action pairs, 27 contact assignments and the depth and artwork
+dimensions. Reviewed the 70 Metal views and samples of the 300-frame reel.
+The previous simplified geometry has been replaced by painted 3D reliefs
+using the original nine designs. Actions share sequences. Both directions
+use the same artwork. Physical input-to-display latency was not measured.
+Recovery is v1.4.1. See [operations](OPERATIONS.md) for verification and rollback.
+
+## Historical verification · 2026-12-26 07:15 UTC · Mac 1.4.1 (8)
 
 The installed arm64 bundle matched the signed build. Its executable SHA-256 is
 `b9ec6b9cc57d8028bc1ff5aad817718c572a0f7e90f7111714ab34a92086471b`.
