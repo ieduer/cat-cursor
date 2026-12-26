@@ -109,8 +109,19 @@ swiftc -O -wmo -target "$(uname -m)-apple-macos14.0" -o "$WORK/bench" \
 
 Install in ~/Applications/Cat Cursor.app after checking for an existing instance and
 installation. Keep any previous version separately before a manual replacement.
-Use --background to start with just the menu bar icon. Control-Option-Command-C
-toggles the overlay. Customize opens the window. Quit Cat Cursor restores the pointer.
+Start the menu bar app without activating the editor.
+
+```zsh
+open -g "$HOME/Applications/Cat Cursor.app" --args --background
+```
+
+Omit the launcher's -j flag. It can hide both panels even if the app reports
+itself as unhidden. After launch, check the running process on a visible
+desktop with the normal arrow and default settings. Both panels (layers 2001
+and 2002) must be on screen, with a visible cat and click mark. Saved settings
+and test screenshots alone cannot verify normal startup.
+
+Control-Option-Command-C toggles the overlay. Customize opens the window. Quit Cat Cursor restores the pointer.
 Leave login registration to the user. Background arrow replacement uses private
 WindowServer functions and may be unavailable on a future macOS version.
 

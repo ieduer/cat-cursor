@@ -1,12 +1,16 @@
 # Cat Cursor on this Mac
 
-## 2026-12-26 09:41 UTC · Mac 1.4.5 (14)
+## 2026-12-26 09:44 UTC · Mac 1.4.5 (14)
 
 Apple Silicon executable SHA-256 `fd7a30a48e0396249a72cee330ff8268b0db5dc98467b31995a01ebb92210031`.
 431 checks passed. The 1.4.4 typing fade stayed hidden after a half-point
 move. The same input now wakes it in the first frame. An AppKit test with
 local notifications exercised display sleep, wake, Space and display changes,
 and confirmed that stopping the overlay returns the system arrow.
+The installed app produced 32 nonempty scripted frames. The shortcut toggled
+on, off and on. Launching with -gj left both panels off screen, with the
+native pointer visible. Using -g and --background restored both panels on
+the same Mac, with settings and custom data unchanged.
 See CF reports/operations/midnight-vitality-1226/REPORT.md for the installed
 app and release readback. Restore v1.4.4 while preserving styles and settings.
 
