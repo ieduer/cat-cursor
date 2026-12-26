@@ -192,6 +192,7 @@ final class Overlay: NSObject {
         let k = CGFloat(model.size) / 100
         follower.size = k; follower.allowSleep = model.naps
         let wasP = follower.pos
+        follower.anim.house = model.current.house
         follower.step(dt, m)
         if script == nil, let c = follower.cue { model.sound(c) }
 

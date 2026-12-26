@@ -85,6 +85,7 @@ final class Animator {
     private var motion = Pose.still  // how fast every joint is moving
     var turnRate: Float = 0          // set by the follower: turning speed, and speeding up (+) or braking (-)
     var push: Float = 0
+    var house: House?
     var heading: Float = -2.3        // ground angle; 0 = right, -pi/2 = towards the viewer
     var phase: Float = 0             // walk cycle
     var gait: Float = 1.3            // cycles per second, set by the follower
@@ -112,10 +113,19 @@ final class Animator {
         act = a; t = 0
         if a == .roll { rollAngle = 0 }
         // Enter at contact, including after a nap. seek() still exposes the full windup for offline renders.
-        if a == .leftPaw || a == .rightPaw || a == .bothPaws { t = 0.10; snap() }
+        if a == .leftPaw || a == .rightPaw || a == .bothPaws {
+            t = 0.10
+            strike = 1
+            let contact = target()
+            pose.fl = contact.fl; pose.fr = contact.fr
+            motion.fl = .zero; motion.fr = .zero
+        }
     }
     func snap() { pose = target(); motion = Pose.still }
-    func seek(_ x: Float) { t = x; time = x; phase = x * gait; rollAngle = x * rollSpeed; wind = act == .run ? 1 : act == .walk ? 0.45 : 0; snap() }
+    func seek(_ x: Float) {
+        strike = (act == .leftPaw || act == .rightPaw || act == .bothPaws) ? 1 - smooth((x - 0.17)/0.23) : 0
+        t = x; time = x; phase = x * gait; rollAngle = x * rollSpeed; wind = act == .run ? 1 : act == .walk ? 0.45 : 0; snap()
+    }
 
     func step(_ dt: Float) {
         time += dt
@@ -137,6 +147,9 @@ final class Animator {
         }
         // Whole-body rotations wrap, so unwind them before blending back.
         if act != .roll, abs(pose.rollY) > .pi { pose.rollY = wrapAngle(pose.rollY); motion.rollY = 0 }
+        if act == .leftPaw || act == .rightPaw || act == .bothPaws {
+            strike = 1 - smooth((t - 0.17)/0.23)
+        } else { strike *= exp(-19 * dt) }
         let goal = target()
         let keepRoll = act == .roll
         Pose.spring(&pose, &motion, goal, rate, min(dt, 0.05))
@@ -146,6 +159,9 @@ final class Animator {
         if act != .roll { pose.tailUp = max(-0.35, pose.tailUp); pose.tailCurl = max(-0.12, pose.tailCurl) }
     }
 
+    /// Contact is immediate. Return appendages smoothly along the same
+    /// spring trajectory as the forepaws, including on press-to-drag.
+    private(set) var strike: Float = 0
     var eyes: EyeMode {
         switch act {
         case .sleep: return t > 0.8 ? .closed : .open
@@ -256,6 +272,7 @@ final class Animator {
             p.tailUp -= push * 0.12; p.tailSide -= bend * 0.8; p.tailSideCurl -= bend * 0.05
             p.headYaw += bend * 0.35; p.headRoll -= bend * 0.16; p.head.y += bend * 3; p.hip.y -= bend * 2
         }
+        house?.gesture(&p, act: act, t: t.truncatingRemainder(dividingBy: 5.4), side: viewSide)
         if [.idle, .sit, .walk, .loading].contains(act) {
             if time > blinkAt { p.eyeOpen = 0 }
             if time > twitchAt { p.earBack += 0.3 }

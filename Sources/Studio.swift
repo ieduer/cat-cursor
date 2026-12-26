@@ -45,6 +45,7 @@ struct StageView: NSViewRepresentable {
         @objc func tick(_ l: CADisplayLink) {
             guard window?.occlusionState.contains(.visible) == true else { last = 0; return }
             let dt = last == 0 ? 1 / 60.0 : min(0.05, l.timestamp - last); last = l.timestamp
+            stage.anim.house = model.current.house
             stage.anim.gait = stage.gait
             if stage.anim.finished { stage.anim.play(stage.act, restart: true) }
             stage.anim.step(Float(dt))
@@ -189,8 +190,8 @@ struct StyleEditor: View {
             if let house = s.house {
                 Text("九院爭鋒 · " + (House.styles.first { $0.house == house }?.name ?? s.name))
                 color("Main colour", \.fur)
-                color("Second colour", \.fur2)
                 color("Details", \.accessoryColor)
+                color("Second colour", \.fur2)
                 color("Eyes", \.eye)
                 Picker("Power", selection: bind(\.power)) { ForEach(Power.allCases) { Text($0.label).tag($0) } }
                 Button("Use my own picture…") { model.choosePicture() }

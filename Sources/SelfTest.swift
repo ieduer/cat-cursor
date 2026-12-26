@@ -118,7 +118,7 @@ enum SelfTest {
                 f.step(dt, m)
                 let pose = f.anim.pose
                 check("first frame contact from sleep or repeat \(action) \(dt)",
-                      f.cue == action && (i == 1 || pose.fl.z < 8) && (i == 0 || pose.fr.z < 8) && pose.head.z < 48)
+                      f.cue == action && (i == 1 || pose.fl.z < 8) && (i == 0 || pose.fr.z < 8))
             }
         }
         f = fresh()
@@ -127,12 +127,37 @@ enum SelfTest {
         check("fast click catches the new point immediately", hypot(f.pos.x - 960, f.pos.y - 800) < 36)
         for style in [Style.builtins[0]] + House.styles {
             let f = buildRig(Pose(), style: style, heading: -2.3, eyes: Animator().eyes, spinner: -1, time: 0)
+            let cat = Style.builtins[0]
+            check("Midnight eyes \(style.name)", style.eye == cat.eye && style.pupil == cat.pupil && style.pattern == .solid)
             check("no outline \(style.name)", f.u.p1.y == 0)
         }
         check("nine house styles", Set(House.styles.map { $0.id }).count == 9)
         for style in House.styles {
+            for act in Act.allCases {
+                let actor = Animator()
+                actor.house = style.house
+                actor.play(act)
+                var valid = true, moving = false
+                var prior: RigFrame?
+                for _ in 0..<Int((act.duration ?? 1.5) * 60) {
+                    actor.step(1.0/60)
+                    let frame = buildRig(actor.pose, style: style, heading: -2.3 + actor.spin,
+                                         eyes: actor.eyes, spinner: act == .loading ? frac(actor.time) : -1,
+                                         time: actor.time, wind: actor.wind, bones: true, strike: actor.strike)
+                    valid = valid && !frame.bones.isEmpty && frame.prims.allSatisfy {
+                        simd_length_squared($0.a).isFinite && simd_length_squared($0.b).isFinite
+                    }
+                    if let previous = prior {
+                        valid = valid && previous.prims.count == frame.prims.count
+                        moving = moving || zip(previous.prims, frame.prims).contains { $0.b != $1.b }
+                    }
+                    prior = frame
+                }
+                check("skeleton \(style.id) \(act.rawValue)", valid && moving)
+            }
             func rig(_ h: Float, _ time: Float) -> RigFrame {
                 let actor = Animator()
+                actor.house = style.house
                 actor.seek(time)
                 return buildRig(actor.pose, style: style, heading: h, eyes: actor.eyes, spinner: -1, time: time)
             }

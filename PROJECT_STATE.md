@@ -1,6 +1,17 @@
 # Cat Cursor on this Mac
 
-## 2026-12-26 07:04 UTC · Mac 1.4.0 (7)
+## 2026-12-26 07:15 UTC · Mac 1.4.1 (8)
+
+The installed arm64 bundle matched the signed build. Its executable SHA-256 is
+`b9ec6b9cc57d8028bc1ff5aad817718c572a0f7e90f7111714ab34a92086471b`.
+All 307 checks passed, including the 144 house/action pairs. Verified a single
+instance and the shortcut in both directions. Reviewed the live dragon preview,
+the contact sheet and samples of the 300-frame motion reel.
+The eyes, spring solver, 16 actions and controls are shared with Midnight.
+Press contact is immediate while the torso follows the spring. Each guardian
+has its own stance and idle gestures. Roll back to v1.4.0 if needed.
+
+## Historical verification · 2026-12-26 07:04 UTC · Mac 1.4.0 (7)
 
 The Apple Silicon app installed in ~/Applications/Cat Cursor.app matched the
 signed local build. The binary SHA-256 is
