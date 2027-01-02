@@ -1,6 +1,6 @@
 # Cat Cursor on this Mac
 
-## 2027-01-02 · Mac 1.5.4 (22) · Local universal candidate
+## 2027-01-02 · Mac 1.5.4 (22) · Universal preview RC1
 
 Universal executable SHA-256:
 `44032f047ebe1cb502692d47fed094b65b208768128d893b42818dae18c3f523`.
@@ -18,7 +18,9 @@ local monotonic seen version, with no repeated startup or downgrade reminder.
 The manual update check opens the repository releases. Actual unattended
 updating is intentionally not enabled: the fail-closed notarization gate
 rejects this ad hoc preview. Existing Developer ID blocker remains. The
-source is updated on main; a new downloadable preview was not published.
+source is updated on main. The user approved the unnotarized RC1 preview; its
+three release assets were downloaded again, and SHA-256 and archive byte
+identity verified. See the [published prerelease](https://github.com/ieduer/cat-cursor/releases/tag/v1.5.4-rc.1).
 
 ## 2027-01-02 · Mac 1.5.3 (21) · Universal preview RC1
 

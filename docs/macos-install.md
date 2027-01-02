@@ -1,19 +1,19 @@
 # Cat Cursor for macOS: installation and trust status
 # macOS 安裝及安全狀態
 
-**macOS 14 or later. Latest tested source: 1.5.4.** The previously published 1.5.3 RC1 preview is
+**macOS 14 or later. Latest tested source: 1.5.4.** The published 1.5.4 RC1 preview is
 ad hoc signed, **not Apple Developer ID signed or notarized**. A successful
 local test or SHA-256 match does not mean Gatekeeper will accept a downloaded
 app. We reproduced an actual Gatekeeper rejection on a Mac. Do not disable
 Gatekeeper, SIP, or remove security quarantine attributes to make the app run.
 
-**macOS 14 或以上。1.5.4 已完成本機驗證，尚未發布下載包。已發布的 1.5.3 RC1 預覽包不是 Apple 公證版。**
+**macOS 14 或以上。1.5.4 RC1 已完成本機驗證並發布通用預覽包，但不是 Apple 公證版。**
 本機編譯、簽名完整性和 SHA-256 檢查不代表 Apple 已確認該軟件。
 我們已重現下載包被 Gatekeeper 拒絕的情況。請勿關閉安全防護或刪除隔離屬性。
 
 ## Select the correct download
 
-- [Previously published Mac preview](https://github.com/ieduer/cat-cursor/releases/tag/v1.5.3-rc.1) — universal arm64/x86_64 preview only; verify the supplied SHA256SUMS before opening.
+- [Current Mac preview](https://github.com/ieduer/cat-cursor/releases/tag/v1.5.4-rc.1) — universal arm64/x86_64 preview only; verify the supplied SHA256SUMS before opening.
 - 1.4.7 is the previous non-preview release, **also not notarized**. It is
   retained for rollback; it does not fix Gatekeeper. The Windows package is separate.
 - The preview assets and SHA-256 hashes are separate from any future

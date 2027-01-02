@@ -2,7 +2,7 @@
 
 This is the operating guide for the local macOS branch of ieduer/cat-cursor.
 The repository's [README](README.md) documents installation, controls, builds and settings.
-Mac 1.5.4 is the current tested source/local build; the 1.5.3 RC1 archive remains the published unnotarized preview. The 1.4.7 release and earlier
+Mac 1.5.4 RC1 is the current tested local build and published unnotarized preview. The 1.4.7 release and earlier
 versions are recovery packages, not notarized alternatives. Use the matching
 source revision and verify the checksum before installation. Keep user data in place.
 See [installation and trust status](docs/macos-install.md) and the notarization gate below.
