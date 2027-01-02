@@ -132,7 +132,10 @@ struct Studio: View {
                             Button("Show bones") { stage.bones.toggle() }.buttonStyle(Pill(on: stage.bones)).disabled(model.current.animal == .picture)
                         }
                     }
-                    Flow { ForEach(Act.allCases) { a in Button(a.label) { stage.play(a); model.sound(a) }.buttonStyle(Pill(on: stage.act == a)) } }
+                    Flow {
+                        ForEach(Act.allCases) { a in Button(a.label) { stage.play(a); model.sound(a) }.buttonStyle(Pill(on:stage.act == a)) }
+                        if model.current.animal == .spider { Button(model.spiderWeaving ? "Return to Cursor":"Weave Web") { model.onWeave?() }.buttonStyle(Pill(on:model.spiderWeaving)).disabled(!model.enabled) }
+                    }
                     }
                 }.frame(maxWidth: .infinity)
 
@@ -175,7 +178,7 @@ struct Studio: View {
                                 .background(RoundedRectangle(cornerRadius: 12).fill(model.spiderMode ? gold.opacity(0.45) : card)).contentShape(Rectangle())
                         }.buttonStyle(.plain).id("spider-web").accessibilityLabel("Spider Web Companion").accessibilityAddTraits(model.spiderMode ? .isSelected : [])
                         ForEach(model.custom.reversed() + Style.builtins) { s in
-                            Button { model.spiderMode = false; model.selected = s.id } label: {
+                            Button { model.spiderMode = false; if model.spiderWeaving { model.spiderWeaving=false }; model.selected = s.id } label: {
                                 VStack(spacing: 2) {
                                     Image(nsImage: Thumbs.image(s)).frame(width: 78, height: 72)
                                     Text(s.name).font(.system(size: 11, weight: s.id == model.selected && !model.spiderMode ? .bold : .regular)).lineLimit(1).frame(width: 78)
@@ -221,6 +224,16 @@ struct StyleEditor: View {
             } else if pic {
                 HStack { Text("Emoji"); TextField("🐸", text: Binding(get: { s.emoji }, set: { v in model.edit { $0.emoji = v.last.map(String.init) ?? ""; $0.imageFile = nil } })).textFieldStyle(.roundedBorder).frame(width: 60); Spacer(); Button("Emoji list") { NSApp.orderFrontCharacterPalette(nil) } }
                 Button("Use my own picture…") { model.choosePicture() }
+            } else if s.animal == .spider {
+                title("Arachnid")
+                Picker("Pattern", selection: bind(\.pattern)) { Text("Solid").tag(Pattern.solid); Text("Dorsal markings").tag(Pattern.tabby) }
+                color("Body colour", \.fur); color("Legs and markings", \.fur2)
+                color("Eyes", \.eye); color("Pupils", \.pupil)
+                slider("Eye size", \.eyeSize, 0.6...1.4); slider("Pupil size", \.pupilSize, 0.3...0.95)
+                slider("Abdomen", \.chub, 0.8...1.35); slider("Thorax", \.head, 0.8...1.25)
+                slider("Leg span", \.ears, 0.6...1.4)
+                Toggle("Weave after 50 seconds idle", isOn: $model.spiderAutoWeave)
+                Button(model.spiderWeaving ? "Return to cursor" : "Weave a web now") { model.onWeave?() }.disabled(!model.enabled || model.spiderMode)
             } else {
                 title("Coat")
                 Picker("Pattern", selection: bind(\.pattern)) { ForEach(Pattern.allCases) { Text($0.label).tag($0) } }
@@ -252,7 +265,12 @@ struct CursorSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Toggle("Spider Web Companion", isOn: $model.spiderMode)
-            if model.spiderMode {
+            if model.current.animal == .spider && !model.spiderMode {
+                Toggle("Weave after 50 seconds idle", isOn:$model.spiderAutoWeave)
+                Button(model.spiderWeaving ? "Return to cursor" : "Weave a web now") { model.onWeave?() }.disabled(!model.enabled)
+                if model.spiderWeaving { Text("Move or click to resume following.").font(.caption).foregroundStyle(.secondary) }
+            }
+            if model.spiderMode || model.spiderWeaving {
                 Text("The spider weaves in the screen corner. Your normal pointer stays visible; all clicks pass through.").font(.caption).foregroundStyle(.secondary)
                 HStack { Button("Clear web") { model.onClearWeb?() }; Button("Move to this display") { model.onPlaceSpider?() } }.disabled(!model.enabled)
             }

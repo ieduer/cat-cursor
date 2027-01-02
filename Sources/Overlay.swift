@@ -117,6 +117,7 @@ final class Overlay: NSObject {
     let yarn = Yarn(), power = PowerLayer()
     /// Self-test only: replaces the real mouse.
     var script: ((Double) -> MouseSample?)?
+    var onIdleWeave: (() -> Void)?
     private var scriptT = 0.0
     private(set) var running = false
     var model: Model!
@@ -284,6 +285,7 @@ final class Overlay: NSObject {
         follower.reducedMotion = reduced
         let wasP = follower.pos
         follower.anim.house = style.house
+        follower.spider = style.animal == .spider && style.house == nil
         follower.step(dt, m)
         if script == nil, let c = follower.cue { model.sound(c) }
 
@@ -345,6 +347,16 @@ final class Overlay: NSObject {
             if !SystemPointer.hidden || tick % 6 == 0 { SystemPointer.hide() }
         } else { SystemPointer.show() }
         yarn.step(dt, pointer: m.p, held: m.left, catDrag: false)
+        if live && follower.spider && model.spiderAutoWeave && !reduced &&
+            !fade.hiding && !menuOpen && !yarn.present &&
+            SpiderPetTurn.wantsWeave(idle:follower.idle,held:follower.anim.held) {
+            // Defer the handoff until the current display-link callback returns.
+            DispatchQueue.main.async { [weak self] in
+                guard let self,self.running,self.model.current.animal == .spider,
+                      self.model.spiderAutoWeave,self.follower.idle>=SpiderPetTurn.idleThreshold else { return }
+                self.onIdleWeave?()
+            }
+        }
 
         // Napping costs next to nothing: drop the frame rate when little is happening.
         let quiet = follower.idle > 1.5 && hypot(follower.pos.x - wasP.x, follower.pos.y - wasP.y) < 0.05 && !yarn.moving && !power.showing

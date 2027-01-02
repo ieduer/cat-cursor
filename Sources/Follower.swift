@@ -16,6 +16,7 @@ final class Follower {
     var pos = CGPoint(x: 400, y: 400)
     var size: CGFloat = 1                 // points per rig unit
     var allowSleep = true
+    var spider = false
     /// Calm mode keeps functional pointer responses and reduces spontaneous
     /// decorative gestures and shake-driven full-body spinning.
     var reducedMotion = false { didSet { anim.reducedMotion = reducedMotion } }
@@ -111,7 +112,7 @@ final class Follower {
             pos.x += mx; pos.y += my
             speed = hypot(mx,my)/max(h,0.0001)
         }
-        if anim.house != nil {
+        if anim.house != nil || spider {
             anim.tapPoint = originU + V2(Float((m.p.x-pos.x)/k),Float((m.p.y-pos.y)/k))
         } else { anim.tapPoint = nil }
         let unit = speed / k   // rig units per second
@@ -162,7 +163,7 @@ final class Follower {
     func jump(to p: CGPoint) {
         // A relocated overlay is not a high-speed mouse movement. Clear the
         // old screen's leash, momentum and shake streak; preserve action/pose.
-        pos = p; last = p; trail = p; glide = .zero; velocity = 0
+        pos = p; last = p; trail = p; glide = .zero; velocity = 0; idle = 0
         reversals.removeAll(keepingCapacity: true); dirX = 0; runX = 0; runStart = clock
         wanted = anim.heading
     }

@@ -2,7 +2,7 @@ import AppKit
 import simd
 
 enum Animal: String, Codable, CaseIterable, Identifiable {
-    case cat, fox, bunny, bear, dog, picture
+    case cat, fox, bunny, bear, dog, picture, spider
     var id: String { rawValue }
     var label: String { self == .picture ? "Picture / emoji" : rawValue.capitalized }
     var word: String {
@@ -13,6 +13,7 @@ enum Animal: String, Codable, CaseIterable, Identifiable {
         case .bear: return "ROAR!"
         case .dog: return "WOOF!"
         case .picture: return "HEY!"
+        case .spider: return "TIK!"
         }
     }
 }
@@ -73,6 +74,7 @@ struct Style: Codable, Identifiable, Equatable {
         Style(id: "puppy", name: "Puppy", animal: .dog, pattern: .patches, fur: "FFF4E2", fur2: "A86A3D", eye: "2A1B12", pupil: "1B110B", pupilSize: 0.9, outline: "CDB79C", inner: "A86A3D", nose: true, accessory: .collar, accessoryColor: "3E8EDE", word: "WOOF!"),
         Style(id: "santa", name: "Santa Paws", fur: "050505", accessory: .santa),
         Style(id: "frog", name: "Emoji", animal: .picture, word: "RIBBIT!", emoji: "🐸"),
+        Style(id: "orbweaver", name: "Orb Weaver", animal: .spider, pattern: .tabby, fur: "674629", fur2: "382315", eye: "D7AC6A", pupil: "170F09", pupilSize: 0.77, outline: "FAFAF7", outlineWidth: 0.45, inner: "4F3420", accent: "D9A854", word: "TIK!"),
         // Heroes: fur2 is the suit, accessoryColor the cape and boots, accent the power.
     ] + House.styles + [
         Style(id: "voltpaw", name: "Voltpaw", animal: .cat, pattern: .hood, fur: "FFD9A0", fur2: "4B2A9B", eye: "FFFFFF", pupil: "1B1036", pupilSize: 0.72, inner: "FFC83D", nose: true, accent: "27C4F5", accessory: .cape, accessoryColor: "FFC21F", word: "ZAP!", hero: .lightning),

@@ -264,14 +264,15 @@ private func distance(_ a: CGPoint,_ b: CGPoint) -> CGFloat { hypot(a.x-b.x,a.y-
 // MARK: - Compact, vector-drawn original artwork
 
 enum SpiderWebDrawing {
-    static func draw(_ world: SpiderWorld, in c: CGContext) {
+    static func draw(_ world: SpiderWorld, in c: CGContext, silkOnly:Bool = false) {
         c.saveGState()
         c.setAlpha(world.opacity)
         c.setLineCap(.round); c.setLineJoin(.round)
         // Paired ink and soft light strands read over both white and dark
         // desktops, with genuinely fixed graph endpoints.
         for s in world.silk { thread(s,c) }
-        if let s=world.activeSilk { thread(s,c,active:true) }
+        if !silkOnly, let s=world.activeSilk { thread(s,c,active:true) }
+        if silkOnly { c.restoreGState(); return }
         let s=world.bodyRadius
         let heading=world.heading
         // Legs are above the silk, below the body. Eight feet, each with
@@ -339,6 +340,7 @@ enum SpiderWebDrawing {
 
 private final class SpiderWebView: NSView {
     var world: SpiderWorld
+    var silkOnly = false
     init(size: CGSize) {
         world=SpiderWorld(size:size)
         super.init(frame:CGRect(origin:.zero,size:size))
@@ -348,7 +350,7 @@ private final class SpiderWebView: NSView {
     override var isOpaque: Bool { false }
     override func draw(_ dirtyRect: NSRect) {
         guard let c=NSGraphicsContext.current?.cgContext else { return }
-        SpiderWebDrawing.draw(world,in:c)
+        SpiderWebDrawing.draw(world,in:c,silkOnly:silkOnly)
     }
 }
 private final class SpiderPanel: NSPanel {
@@ -360,6 +362,8 @@ private final class SpiderPanel: NSPanel {
 /// monitoring, mouseLocation, NSCursor or SystemPointer calls.
 final class SpiderWebCompanion {
     private var timer: Timer?
+    private var expiry: Timer?
+    private(set) var lingering = false
     private var panel: SpiderPanel?
     private var content: SpiderWebView?
     private var screenID: NSNumber?
@@ -377,24 +381,27 @@ final class SpiderWebCompanion {
     var isAnimating: Bool { timer?.isValid == true }
 
     deinit {
-        timer?.invalidate()
+        timer?.invalidate(); expiry?.invalidate()
         if let o=screenObserver { NotificationCenter.default.removeObserver(o) }
         for o in workspaceObservers { NSWorkspace.shared.notificationCenter.removeObserver(o) }
         for o in lockObservers { DistributedNotificationCenter.default().removeObserver(o) }
         panel?.orderOut(nil)
     }
     private var suspended: Bool { sleeping || sessionInactive || locked }
+    var isSuspended: Bool { suspended }
     private var reducedMotion: Bool {
         followsSystemReducedMotion && NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
     func show() {
+        if lingering { hide() }
         guard !isVisible else { return }
         guard let screen=preferredScreen() else { return }
         place(on:screen)
         guard panel != nil else { return }
         isVisible=true
         panel?.orderFrontRegardless()
+        if lingering { timer?.invalidate();timer=nil;return }
         if reducedMotion { content?.world = Self.staticWorld(size:frameSize);content?.needsDisplay=true }
         refreshMotionPreference()
         let nc=NSWorkspace.shared.notificationCenter
@@ -417,10 +424,21 @@ final class SpiderWebCompanion {
         // migrate, clip or stretch. Rebuild a new safe corner world.
         screenObserver=NotificationCenter.default.addObserver(forName:NSApplication.didChangeScreenParametersNotification,object:nil,queue:.main) { [weak self] _ in
             guard let self, self.isVisible else { return }
+            if self.lingering { self.hide();return }
             self.place(on:self.preferredScreen());self.refreshMotionPreference()
         }
     }
+    /// Leave finished silk anchored, without a second spider or animation timer.
+    func leaveSilk(seconds:TimeInterval = 20) {
+        guard isVisible, let content else { return }
+        timer?.invalidate();timer=nil
+        lingering=true;content.silkOnly=true;content.needsDisplay=true
+        expiry?.invalidate()
+        let e=Timer(timeInterval:max(0.1,seconds),repeats:false) { [weak self] _ in self?.hide() }
+        expiry=e;RunLoop.main.add(e,forMode:.common)
+    }
     func hide() {
+        expiry?.invalidate();expiry=nil;lingering=false
         timer?.invalidate();timer=nil
         if let o=screenObserver { NotificationCenter.default.removeObserver(o) };screenObserver=nil
         for o in workspaceObservers { NSWorkspace.shared.notificationCenter.removeObserver(o) }
@@ -469,6 +487,7 @@ final class SpiderWebCompanion {
             timer?.invalidate();timer=nil;panel?.orderOut(nil);return
         }
         panel?.orderFrontRegardless()
+        if lingering { timer?.invalidate();timer=nil;return }
         if reducedMotion {
             timer?.invalidate();timer=nil
             // Keep existing arrangement static when system preference changes.
@@ -550,5 +569,20 @@ final class SpiderWebCompanion {
             guard f.contains(r),r.width<=220,r.height<=220 else { return false }
         }
         return true
+    }
+}
+
+/// Explicit finite state for a selected spider's temporary weaving turn.
+/// Ordinary input ends the turn; a stationary cursor never silently changes
+/// the chosen animal. The permanent corner mode is not subject to this rule.
+struct SpiderPetTurn {
+    static let idleThreshold:Double = 50
+    let origin:CGPoint
+    let started:Double
+    let buttons:UInt64
+    static func wantsWeave(idle:Double,held:Bool)->Bool { idle >= idleThreshold && !held }
+    func shouldReturn(pointer:CGPoint,now:Double,buttons:UInt64)->Bool {
+        guard now-started>=0.8 else { return false }
+        return buttons != self.buttons || hypot(pointer.x-origin.x,pointer.y-origin.y)>5
     }
 }

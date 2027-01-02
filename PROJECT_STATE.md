@@ -1,5 +1,21 @@
 # Cat Cursor on this Mac
 
+## 2027-01-02 · Mac 1.5.1 (19) · Orb Weaver RC1
+
+Apple Silicon executable SHA-256
+`69921d758f1c77f744e5d5cae7b69a93a9163b7260eb11f3b6bfbdbaa0e1cb9c`.
+473 integrated checks passed, including all 16 distinct spider action poses
+with eight articulated legs at four headings, pointer contact, and idle/wake
+rules. The deterministic web world plus nine actual independent desktop
+lifecycle checks passed. Seven isolated App integration checks passed after
+normal termination of the old instance (companion handoff, silk-only linger,
+native pointer restoration). Reviewed the Metal-rendered 16-action sheet.
+The installed arm64 executable matched the signed candidate; one background
+instance with two on-screen cursor panels, Orb Weaver selected for user testing.
+Retain 1.5.0 as rollback; no user style files or login registration changed.
+Physical input-to-photon latency, long-duration user comfort, dual-display
+sessions, Intel and Windows remain unverified.
+
 ## 2027-01-02 · Mac 1.5.0 (18) release candidate
 
 The signed Apple Silicon candidate executable SHA-256 is

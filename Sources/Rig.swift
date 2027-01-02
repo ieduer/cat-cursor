@@ -36,6 +36,7 @@ func projectGround(_ x: Float, _ y: Float) -> V2 { V2(x, y * camS) }
 
 func buildRig(_ input: Pose, style s: Style, heading: Float, eyes: EyeMode, spinner: Float, time: Float, shadow: Float = 1, wind: Float = 0, bones: Bool = false, strike hit: Float = 0, animation: Animator? = nil) -> RigFrame {
     var pose = input
+    if s.animal == .spider && s.house == nil { return SpiderRig.frame(pose, style: s, heading: heading, eyes: eyes, spinner: spinner, time: time, shadow: shadow, bones: bones, animation: animation) }
     s.house?.adapt(&pose, time: time, wind: wind, hit: hit)
     if let house = s.house {
         return house.frame(pose,s,heading,time,wind,hit,animation,shadow,bones)

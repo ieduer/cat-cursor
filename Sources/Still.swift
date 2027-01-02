@@ -25,6 +25,7 @@ enum Still {
     static func head(_ s: Style, px: CGFloat) -> CGImage? {
         if s.animal == .picture { return Sticker.image(s) }
         if let house = s.house { return house.icon }
+        if s.animal == .spider { return image(s, act:.sit, heading:-1.1,scale:px/112,crop:CGRect(x:64,y:36,width:112,height:112),shadow:0) }
         let tall: CGFloat = s.animal == .bunny ? 106 : 78, side = tall
         return image(s, act: .sit, heading: -1.75, scale: px / side, crop: CGRect(x: 120 - side / 2, y: 58 + 34, width: side, height: side), shadow: 0) { $0.headPitch = 0.3; $0.headRoll = 0.1; $0.eyeOpen = 1; $0.earBack = 0 }
     }
@@ -38,7 +39,9 @@ enum Still {
         let g = CGGradient(colorsSpace: nil, colors: [NSColor(hex: "F3CB57").cgColor, NSColor(hex: "DDA526").cgColor] as CFArray, locations: nil)!
         c.drawLinearGradient(g, start: CGPoint(x: 0, y: 924), end: CGPoint(x: 0, y: 100), options: [])
         if s.animal == .picture { if let i = Sticker.image(s) { c.draw(i, in: r.insetBy(dx: 110, dy: 110)) } }
-        else {
+        else if s.animal == .spider {
+            if let i = image(s, act:.sit, heading:-1.1,scale:824*S/112,crop:CGRect(x:64,y:36,width:112,height:112),shadow:0) { c.draw(i,in:r) }
+        } else {
             let side: CGFloat = s.animal == .bunny ? 132 : 95
             if let i = image(s, act: .sit, heading: -1.85, scale: 824 * S / side * 1, crop: CGRect(x: 120 - side / 2, y: 58 + 22, width: side, height: side), shadow: 0, tweak: { $0.headRoll = 0.1; $0.headPitch = 0.3; $0.tailSide = 0; $0.tailUp = 0; $0.eyeOpen = 1; $0.earBack = 0 }) { c.draw(i, in: r) }
         }
@@ -65,6 +68,22 @@ enum Still {
             }
         }
         if let i = c.makeImage() { png(i, path) }
+    }
+
+    static func spiderPetSheet(_ path:String) -> Bool {
+        guard let s=Style.builtins.first(where:{$0.animal == .spider}) else { return false }
+        let cw=224, ch=180, W=cw*4,H=ch*4
+        guard let c=CGContext(data:nil,width:W,height:H,bitsPerComponent:8,bytesPerRow:0,space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        for (i,act) in Act.allCases.enumerated() {
+            let x=CGFloat(i%4*cw), y=CGFloat(H-(i/4+1)*ch)
+            let dark=(i/4+i%4)%2==1
+            c.setFillColor(NSColor(hex:dark ? "31343A":"F3F0EA").cgColor);c.fill(CGRect(x:x,y:y,width:CGFloat(cw),height:CGFloat(ch)))
+            if let g=image(s,act:act,t:act == .sleep ? 1.9:0.30,heading:-1.18,scale:1.5,crop:CGRect(x:48,y:27,width:144,height:144)) { c.draw(g,in:CGRect(x:x+30,y:y+20,width:164,height:164)) } else { return false }
+            NSGraphicsContext.current=NSGraphicsContext(cgContext:c,flipped:false)
+            NSAttributedString(string:act.label,attributes:[.font:NSFont.systemFont(ofSize:12,weight:.semibold),.foregroundColor:dark ? NSColor.white:NSColor.black]).draw(at:CGPoint(x:x+10,y:y+6))
+            NSGraphicsContext.current=nil
+        }
+        guard let g=c.makeImage() else { return false };png(g,path);return true
     }
 
     static func png(_ i: CGImage, _ path: String) { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }

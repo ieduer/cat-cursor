@@ -17,6 +17,33 @@ enum SelfTest {
         check("sleep settled cadence remains 15", CursorFrameBudget.preferred(quiet:true,sleeping:true,idle:46,energySaving:false) == 15)
         check("energy saving lowers resting and active cadence", CursorFrameBudget.preferred(quiet:true,sleeping:false,idle:5,energySaving:true) == 20 && CursorFrameBudget.preferred(quiet:false,sleeping:false,idle:0,energySaving:true) == 45)
         check("active motion always leaves slow sleep pacing", CursorFrameBudget.preferred(quiet:false,sleeping:true,idle:46,energySaving:false) == 60)
+        if let spider = Style.builtins.first(where:{$0.animal == .spider}) {
+            var signatures = Set<String>()
+            for act in Act.allCases {
+                let a = Animator();a.play(act);a.gait = 2
+                var finite = true, eight = true, maxExtent:Float = 0
+                for heading:Float in [0,.pi/2,.pi,-.pi/2] {
+                    for t:Float in [0.08,0.26,0.57,0.80] {
+                        a.heading=heading;a.seek(t)
+                        let r=buildRig(a.pose,style:spider,heading:heading+a.spin,eyes:a.eyes,spinner:-1,time:t,bones:true,animation:a)
+                        eight = eight && r.bones.filter{$0.count==4}.count==8 && r.prims.count>=40
+                        for p in r.prims { for v in [p.a,p.b,p.sh,p.up,p.info] { finite = finite && v.x.isFinite && v.y.isFinite && v.z.isFinite && v.w.isFinite };maxExtent=max(maxExtent,abs(p.a.x-originU.x)+p.a.w,abs(p.b.x-originU.x)+p.b.w) }
+                        if heading==0 && t==0.26 { signatures.insert(r.prims.map{String(format:"%.1f,%.1f",$0.b.x,$0.b.y)}.joined(separator:";")) }
+                    }
+                }
+                check("Orb Weaver eight articulated legs, finite geometry — "+act.rawValue,eight && finite && maxExtent<117)
+            }
+            check("Orb Weaver distinct action poses",signatures.count==16,"\(signatures.count) distinct")
+            let sf = fresh();sf.spider=true
+            var sample=at(760,520);sample.leftClicks=1;sf.step(1/60,sample)
+            let a=sf.anim, rig=buildRig(a.pose,style:spider,heading:a.heading+a.spin,eyes:a.eyes,spinner:-1,time:a.time,bones:true,animation:a)
+            let expected=a.tapPoint ?? .zero
+            check("Orb Weaver foreleg contacts click",a.act == .leftPaw && simd_length(rig.paw-expected)<3)
+            check("Orb Weaver automatic web only idle and not held",!SpiderPetTurn.wantsWeave(idle:49.9,held:false) && !SpiderPetTurn.wantsWeave(idle:52,held:true) && SpiderPetTurn.wantsWeave(idle:50,held:false))
+            let turn=SpiderPetTurn(origin:CGPoint(x:10,y:20),started:100,buttons:42)
+            check("Orb Weaver movement or click wakes after grace",!turn.shouldReturn(pointer:CGPoint(x:20,y:20),now:100.4,buttons:43) && !turn.shouldReturn(pointer:CGPoint(x:12,y:20),now:102,buttons:42) && turn.shouldReturn(pointer:CGPoint(x:18,y:20),now:102,buttons:42) && turn.shouldReturn(pointer:CGPoint(x:10,y:20),now:102,buttons:43))
+        } else { check("Orb Weaver built-in exists",false) }
+
         var f = fresh(); check("settles to idle", f.anim.act == .idle, f.anim.act.rawValue)
         let paw = projectGround(cos(f.anim.heading) * 33, sin(f.anim.heading) * 33)
         check("paws rest on the pointer", hypot(f.pos.x + CGFloat(paw.x) * 0.72 - 500, f.pos.y + CGFloat(paw.y) * 0.72 - 501) < 2)

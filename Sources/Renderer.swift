@@ -123,6 +123,9 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
         }
     } else if (part == 10) col = u.acc.rgb * mix(.86, 1.0, clamp(nrm.y + .7, 0.0, 1.0));
     else if (part == 11) col = float3(.985, .98, .96) * mix(.9, 1.0, clamp(nrm.y + .8, 0.0, 1.0));
+    else if (part == 17) col = u.eye.rgb;
+    else if (part == 18) col = u.pupil.rgb;
+    else if (part == 19) col = u.fur2.rgb;
     if (part == 11 && u.p2.z < 5 && u.p3.w == 1) col = float3(.95, .75, .25) * mix(.8, 1.05, clamp(nrm.y + .7, 0.0, 1.0));
 
     // Gently darker towards the ground, which gives light coats some volume

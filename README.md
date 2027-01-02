@@ -38,6 +38,24 @@ Clicks, scrolling, purring and dizzy falls have soft sound effects, and each ani
 
 It also has a ball of yarn you can throw around the screen (in the same menu).
 
+## Orb Weaver — a full spider pet (Mac)
+
+Choose **Orb Weaver** in the Styles gallery or menu. It is an articulated
+eight-legged pet with the same 16 interactions as the original animals:
+walk/run, sit, sleep/wake, loading, all three presses, drag, shake/fall,
+affection, stretch, talk and scroll/roll. Eight independently posed legs,
+two pedipalps and eight small eyes use the same depth-rendered rig as the
+other cursor pets; colors, eye size and limb span can be customized.
+
+![Orb Weaver's sixteen action poses](docs/spider-pet-actions.png)
+
+**Weave a Web Now** sends only the selected spider to the corner to weave with
+fixed strands. Or enable automatic weaving after 50 seconds without pointer
+activity (respects Reduce Motion). Move or click to resume following; finished
+strands remain fixed for 20 seconds without a second animated spider. Turn off
+the automatic option to keep the spider following/napping like other pets.
+The original independent Spider Web Companion remains a separate option.
+
 ## Spider Web Companion (Mac)
 
 Choose **Spider Web** in the Styles gallery or menu. An independent eight-legged
@@ -68,7 +86,7 @@ The lion, wolf, deer and unicorn plant and lift their feet as the cursor travels
 
 ![Three views of one exposure, movement and tap views](docs/houses.png)
 
-## 12 original characters
+## 13 original characters
 
 ![The built-in characters](docs/characters.png)
 
