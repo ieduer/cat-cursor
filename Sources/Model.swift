@@ -9,8 +9,12 @@ final class Model: ObservableObject {
     private var needsBackup = false
     @Published private(set) var styleNotice: String?
     @Published var custom: [Style] = [] { didSet { scheduleSave() } }
-    @Published var selected: String { didSet { d.set(selected, forKey: "selected"); changed() } }
+    @Published var selected: String { didSet { d.set(selected, forKey: "selected"); if oldValue != selected && spiderMode { spiderMode = false }; changed() } }
     @Published var enabled: Bool { didSet { d.set(enabled, forKey: "enabled"); onToggle?(enabled) } }
+    /// Separate pet mode keeps the OS pointer and never changes the selected style.
+    @Published var spiderMode: Bool { didSet { d.set(spiderMode, forKey: "spiderMode"); onMode?() } }
+    @Published var respectReduceMotion: Bool { didSet { d.set(respectReduceMotion, forKey: "respectReduceMotion"); onMotionSettings?() } }
+    @Published var energyAware: Bool { didSet { d.set(energyAware, forKey: "energyAware") } }
     @Published var size: Double { didSet { d.set(size, forKey: "size") } }
     @Published var opacity: Double { didSet { d.set(opacity, forKey: "opacity") } }
     @Published var hidePointer: Bool { didSet { d.set(hidePointer, forKey: "hidePointer") } }
@@ -21,12 +25,14 @@ final class Model: ObservableObject {
     @Published var soundVolume: Double { didSet { d.set(soundVolume, forKey: "soundVolume") } }
     @Published var loginError: String?
     var onToggle: ((Bool) -> Void)?, onStyle: (() -> Void)?
+    var onMode: (() -> Void)?, onMotionSettings: (() -> Void)?, onClearWeb: (() -> Void)?, onPlaceSpider: (() -> Void)?
     private var saving: DispatchWorkItem?
 
     init(file: URL = Store.folder.appendingPathComponent("styles.json")) {
         self.file = file
-        d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "sounds": true, "soundVolume": 0.5])
+        d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "sounds": true, "soundVolume": 0.5, "spiderMode": false, "respectReduceMotion": true, "energyAware": true])
         selected = d.string(forKey: "selected") ?? "midnight"; enabled = d.bool(forKey: "enabled")
+        spiderMode = d.bool(forKey: "spiderMode"); respectReduceMotion = d.bool(forKey: "respectReduceMotion"); energyAware = d.bool(forKey: "energyAware")
         size = min(150, max(36, d.double(forKey: "size"))); opacity = min(1, max(0.3, d.double(forKey: "opacity")))
         hidePointer = d.bool(forKey: "hidePointer"); showDot = d.bool(forKey: "showDot"); hideTyping = d.bool(forKey: "hideTyping"); naps = d.bool(forKey: "naps")
         sounds = d.bool(forKey: "sounds"); soundVolume = d.double(forKey: "soundVolume")

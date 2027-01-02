@@ -12,6 +12,11 @@ enum SelfTest {
         func at(_ x: CGFloat, _ y: CGFloat) -> MouseSample { var m = MouseSample(); m.p = CGPoint(x: x, y: y); return m }
         func fresh() -> Follower { let f = Follower(); f.size = 0.72; f.jump(to: CGPoint(x: 500, y: 500)); _ = run(1.5, f) { _, _ in at(500, 500) }; return f }
 
+        check("default active cadence supports high refresh", CursorFrameBudget.preferred(quiet:false, sleeping:false, idle:0, energySaving:false) == 60 && CursorFrameBudget.maximum(preferred:60,energySaving:false) == 120)
+        check("settled guardian cadence reduces from 60 to 30", CursorFrameBudget.preferred(quiet:true,sleeping:false,idle:5,energySaving:false) == 30)
+        check("sleep settled cadence remains 15", CursorFrameBudget.preferred(quiet:true,sleeping:true,idle:46,energySaving:false) == 15)
+        check("energy saving lowers resting and active cadence", CursorFrameBudget.preferred(quiet:true,sleeping:false,idle:5,energySaving:true) == 20 && CursorFrameBudget.preferred(quiet:false,sleeping:false,idle:0,energySaving:true) == 45)
+        check("active motion always leaves slow sleep pacing", CursorFrameBudget.preferred(quiet:false,sleeping:true,idle:46,energySaving:false) == 60)
         var f = fresh(); check("settles to idle", f.anim.act == .idle, f.anim.act.rawValue)
         let paw = projectGround(cos(f.anim.heading) * 33, sin(f.anim.heading) * 33)
         check("paws rest on the pointer", hypot(f.pos.x + CGFloat(paw.x) * 0.72 - 500, f.pos.y + CGFloat(paw.y) * 0.72 - 501) < 2)
@@ -103,7 +108,11 @@ enum SelfTest {
         f = fresh(); _ = run(0.6, f) { _, _ in at(900, 500) }; _ = run(1.5, f) { _, _ in at(900, 500) }
         check("turns back to face you", abs(wrapAngle(f.anim.heading + 0.8)) < 0.1, "\(f.anim.heading)")
         if ProcessInfo.processInfo.environment["CATCURSOR_DIR"] != nil {
-            let q = Model(), was = (q.sounds, q.soundVolume); q.sounds = false; q.soundVolume = 0.3
+            let q = Model(), was = (q.sounds, q.soundVolume);
+            let settings = (q.spiderMode,q.respectReduceMotion,q.energyAware); q.spiderMode = true; q.respectReduceMotion = false; q.energyAware = false
+            check("companion and motion settings persist", { let r = Model(); return r.spiderMode && !r.respectReduceMotion && !r.energyAware }())
+            q.selected = q.selected == "midnight" ? "marmalade" : "midnight"; check("selecting an existing animal leaves spider mode", !q.spiderMode)
+            (q.spiderMode,q.respectReduceMotion,q.energyAware) = settings; q.sounds = false; q.soundVolume = 0.3
             check("sound settings are remembered", { let r = Model(); return !r.sounds && r.soundVolume == 0.3 }()); (q.sounds, q.soundVolume) = was
             let a = Model(); a.selected = "marmalade"; a.edit { $0.fur = "3366FF" }; a.edit { $0.name = "Blue" }
             check("editing a built-in makes one copy", a.custom.count == 1 && a.current.name == "Blue" && Style.builtins[1].fur == "F08C2E")

@@ -85,6 +85,7 @@ final class Animator {
     private var motion = Pose.still  // how fast every joint is moving
     var turnRate: Float = 0          // set by the follower: turning speed, and speeding up (+) or braking (-)
     var push: Float = 0
+    var reducedMotion = false
     var house: House? { didSet { if house != oldValue { surface.reset() } } }
     let surface = SurfaceMotion()
     var tapPoint: V2?
@@ -223,7 +224,12 @@ final class Animator {
             p.tailUp += sin(time * 1.7) * 0.14; p.tailCurl += sin(time * 1.7 - 0.9) * 0.1; p.tailSide = sin(time * 1.1) * 0.3
         case .walk: walk(&p)
         case .run: run(&p)
-        case .sit: sit(&p)
+        case .sit:
+            sit(&p)
+            // A quiet grooming interlude breaks a frozen waiting pose without
+            // adding a new action or changing the nine guardians' artwork.
+            // It finishes on planted feet; urgent input still wins in Follower.
+            if house == nil, !reducedMotion { groom(&p) }
         case .loading:
             sit(&p)
             p.headRoll = sin(time * 2.6) * 0.2; p.head.y = -sin(time * 2.6) * 2.5
@@ -327,6 +333,24 @@ final class Animator {
         p.fl = V3(12, 5, 5); p.fr = V3(12, -5, 5); p.hl = V3(5, 11, 5); p.hr = V3(5, -11, 5)
         p.tailBase = V3(-13, 0, -10); p.tailUp = -0.1; p.tailCurl = 0.07 + max(0, sin(time * 1.3)) * 0.09
         p.tailSide = 0.85 + sin(time * 0.9) * 0.12; p.tailSideCurl = 0.25 + sin(time * 0.9 - 0.8) * 0.07; p.tailWave = 0
+    }
+    private func groom(_ p: inout Pose) {
+        // Deliberate pause, raised forepaw, soft nuzzle, return to support.
+        // Offset by cycle so the same paw does not groom every time.
+        let cycle = floor(t / 12), start: Float = 2.4
+        let u = t.truncatingRemainder(dividingBy: 12) - start
+        guard u > 0 && u < 2.6 else { return }
+        let lift = smooth(u / 0.45) * (1 - smooth((u - 1.9) / 0.7))
+        let left = Int(cycle).isMultiple(of: 2)
+        let side: Float = left ? 1 : -1
+        let clean = sin(max(0, u - 0.45) * 8) * 1.15 * lift
+        let raised = V3(14, 5.5 * side, 30 + clean)
+        if left { p.fl += (raised - p.fl) * lift } else { p.fr += (raised - p.fr) * lift }
+        p.head += V3(5, side * 2, -14 + clean) * lift
+        p.headPitch = mix(p.headPitch, -0.26, lift)
+        p.headRoll = side * 0.12 * lift
+        p.eyeOpen = min(p.eyeOpen, 1 - 0.48 * lift)
+        p.tailWave = 0
     }
     private func loaf(_ p: inout Pose) {
         let b = sin(time * 1.6)

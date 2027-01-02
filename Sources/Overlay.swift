@@ -84,6 +84,19 @@ struct PointerHandoff {
     }
 }
 
+/// Native frame pacing: keep interaction responsive, but stop running a resting
+/// house guardian at 60 fps indefinitely. Low Power Mode is read-only.
+struct CursorFrameBudget {
+    static func preferred(quiet: Bool, sleeping: Bool, idle: Double, energySaving: Bool) -> Float {
+        if quiet && sleeping && idle > 45 { return 15 }
+        if quiet { return energySaving ? 20 : 30 }
+        return energySaving ? 45 : 60
+    }
+    static func maximum(preferred: Float, energySaving: Bool) -> Float {
+        preferred == 60 && !energySaving ? 120 : preferred
+    }
+}
+
 final class Overlay: NSObject {
     let follower = Follower()
     private let cat = CatView(frame: .zero)
@@ -100,6 +113,7 @@ final class Overlay: NSObject {
     private var screenObserver: NSObjectProtocol?
     private var suspended = false, handoff = PointerHandoff()
     private var lastDisplayFrame: CFTimeInterval = 0
+    private var systemReducedMotion = false, systemLowPower = false
     let yarn = Yarn(), power = PowerLayer()
     /// Self-test only: replaces the real mouse.
     var script: ((Double) -> MouseSample?)?
@@ -127,6 +141,7 @@ final class Overlay: NSObject {
         cat.isHidden = false; win.alphaValue = CGFloat(model.opacity)
         counts = readCounts(); keys = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
         volume = SystemVolume.read(); arrowSig = Self.signature(NSCursor.arrow)
+        refreshSystemPreferences()
         follower.jump(to: CGPoint(x: NSEvent.mouseLocation.x + 60, y: NSEvent.mouseLocation.y + 30))
         win.orderFrontRegardless(); dotWin.orderFrontRegardless()
         let events: NSEvent.EventTypeMask = [.scrollWheel, .leftMouseDown, .rightMouseDown, .otherMouseDown]
@@ -223,7 +238,12 @@ final class Overlay: NSObject {
     }
 
     /// Things that only need checking a few times a second.
+    private func refreshSystemPreferences() {
+        systemReducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        systemLowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    }
     private func slowPoll(_ now: CFTimeInterval) {
+        refreshSystemPreferences()
         if let v = SystemVolume.read() { if let o = volume, abs(o - v) > 0.004 { volumeEvent = v }; volume = v }
         guard !fade.hiding else { return }
         // Enumerating all windows is expensive. Return to frequent checks on input.
@@ -258,8 +278,12 @@ final class Overlay: NSObject {
         if !pressed && slow >= 0.2 { slow = 0; if script == nil { slowPoll(now) } }
         let k = CGFloat(model.size) / 100
         follower.size = k; follower.allowSleep = model.naps
+        let style = model.current
+        let reduced = model.respectReduceMotion && systemReducedMotion
+        let energySaving = model.energyAware && systemLowPower
+        follower.reducedMotion = reduced
         let wasP = follower.pos
-        follower.anim.house = model.current.house
+        follower.anim.house = style.house
         follower.step(dt, m)
         if script == nil, let c = follower.cue { model.sound(c) }
 
@@ -289,9 +313,8 @@ final class Overlay: NSObject {
                 else { win.setFrameOrigin(frame.origin) }
                 lastFrame = frame
             }
-            let style = model.current
             drew = cat.render(follower.anim, style)
-            power.step(dt, style, follower, k: q, alpha: alpha)
+            if reduced { if power.showing { power.hide() } } else { power.step(dt, style, follower, k: q, alpha: alpha) }
         }
 
         let live = script == nil
@@ -301,7 +324,7 @@ final class Overlay: NSObject {
             dotWin.setFrameOrigin(CGPoint(x:m.p.x-48,y:m.p.y-48))
             lastDot = m.p
         }
-        if showDot && pressed && model.current.house != nil {
+        if showDot && pressed && style.house != nil && !reduced {
             let pulse = CAKeyframeAnimation(keyPath:"transform.scale")
             pulse.values = [1,1.55,1]; pulse.keyTimes = [0,0.32,1]
             pulse.duration = 0.17
@@ -325,8 +348,9 @@ final class Overlay: NSObject {
 
         // Napping costs next to nothing: drop the frame rate when little is happening.
         let quiet = follower.idle > 1.5 && hypot(follower.pos.x - wasP.x, follower.pos.y - wasP.y) < 0.05 && !yarn.moving && !power.showing
-        let want: Float = quiet && follower.anim.act == .sleep && follower.idle > 45 ? 15 : (quiet && follower.anim.house == nil ? 30 : 60)
-        if l.preferredFrameRateRange.preferred != want { l.preferredFrameRateRange = CAFrameRateRange(minimum: min(15, want), maximum: want == 60 ? 120 : want, preferred: want) }
+        let want = CursorFrameBudget.preferred(quiet: quiet, sleeping: follower.anim.act == .sleep, idle: follower.idle, energySaving: energySaving)
+        let ceiling = CursorFrameBudget.maximum(preferred: want, energySaving: energySaving)
+        if l.preferredFrameRateRange.preferred != want || l.preferredFrameRateRange.maximum != ceiling { l.preferredFrameRateRange = CAFrameRateRange(minimum: min(15, want), maximum: ceiling, preferred: want) }
     }
 
     var windowNumber: Int { win.windowNumber }

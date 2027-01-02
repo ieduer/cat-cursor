@@ -4,6 +4,7 @@ import SwiftUI
 
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     let model = Model()
+    let spider = SpiderWebCompanion()
     var overlay: Overlay!, item: NSStatusItem!, window: NSWindow?
     private var hotKey: EventHotKeyRef?, iconWork: DispatchWorkItem?
 
@@ -13,12 +14,16 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         overlay = Overlay(); overlay.model = model
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         let menu = NSMenu(); menu.delegate = self; item.menu = menu
-        model.onToggle = { [weak self] on in on ? self?.overlay.start() : self?.overlay.stop() }
+        model.onToggle = { [weak self] _ in self?.syncCompanion() }
+        model.onMode = { [weak self] in self?.syncCompanion(); self?.refreshIcons() }
+        model.onMotionSettings = { [weak self] in guard let self else { return }; self.spider.followsSystemReducedMotion = self.model.respectReduceMotion; self.spider.refreshMotionPreference() }
+        model.onClearWeb = { [weak self] in self?.spider.clear() }
+        model.onPlaceSpider = { [weak self] in self?.placeSpider() }
         model.onStyle = { [weak self] in self?.refreshIcons() }
         refreshIcons(); registerHotKey(); buildMainMenu()
         if CommandLine.arguments.contains("--selftest") { SelfTest.run(overlay, model) ; return }
         if let i = CommandLine.arguments.firstIndex(of: "--film") { openStudio(); SelfTest.film(self, CommandLine.arguments[i + 1]); return }
-        if model.enabled { overlay.start() }
+        syncCompanion()
         let login = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
         if !login, !CommandLine.arguments.contains("--background") { openStudio() }
         if let i = CommandLine.arguments.firstIndex(of: "--snapstudio"), CommandLine.arguments.count > i + 1 {
@@ -26,7 +31,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { SelfTest.snap(self.window!.windowNumber, p); print("arrow visible:", SystemPointer.visible); NSApp.terminate(nil) }
         }
     }
-    func applicationWillTerminate(_ n: Notification) { model.save(); overlay?.stop() }
+    func applicationWillTerminate(_ n: Notification) { model.save(); spider.hide(); overlay?.stop() }
+    private func syncCompanion() {
+        guard overlay != nil else { return }
+        if !model.enabled { spider.hide(); overlay.stop(); return }
+        if model.spiderMode { overlay.stop(); SystemPointer.show(); spider.followsSystemReducedMotion = model.respectReduceMotion; spider.show() }
+        else { spider.hide(); overlay.start() }
+    }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows f: Bool) -> Bool { openStudio(); return true }
 
     /// The menu bar and Dock icons follow the chosen style.
@@ -35,6 +46,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         let w = DispatchWorkItem { [weak self] in
             guard let self else { return }
             let s = self.model.current
+            if self.model.spiderMode {
+                self.item.button?.image = nil; self.item.button?.title = "🕷️"; self.item.button?.toolTip = "Spider Web Companion"; return
+            }
+            self.item.button?.title = ""; self.item.button?.toolTip = "Cat Cursor"
             if let i = Still.head(s, px: 66) { let g = NSImage(cgImage: i, size: NSSize(width: 22, height: 22)); g.accessibilityDescription = "Cat Cursor"; self.item.button?.image = g }
             if let i = Still.appIcon(s, px: 512) { NSApp.applicationIconImage = NSImage(cgImage: i, size: NSSize(width: 256, height: 256)) }
         }
@@ -47,10 +62,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         let t = NSMenuItem(title: model.enabled ? "Turn Off" : "Turn On", action: #selector(toggle), keyEquivalent: "c"); t.keyEquivalentModifierMask = [.control, .option, .command]; t.target = self; m.addItem(t)
         m.addItem(.separator())
         let styles = NSMenuItem(title: "Style", action: nil, keyEquivalent: ""), sub = NSMenu()
-        for s in model.all { let i = NSMenuItem(title: s.name, action: #selector(pick(_:)), keyEquivalent: ""); i.target = self; i.representedObject = s.id; i.state = s.id == model.selected ? .on : .off; let g = Thumbs.image(s).copy() as! NSImage; g.size = NSSize(width: 26, height: 26); i.image = g; sub.addItem(i) }
+        for s in model.all { let i = NSMenuItem(title: s.name, action: #selector(pick(_:)), keyEquivalent: ""); i.target = self; i.representedObject = s.id; i.state = s.id == model.selected && !model.spiderMode ? .on : .off; let g = Thumbs.image(s).copy() as! NSImage; g.size = NSSize(width: 26, height: 26); i.image = g; sub.addItem(i) }
         styles.submenu = sub; m.addItem(styles)
+        add("Spider Web Companion", #selector(toggleSpider), model.spiderMode)
+        if model.spiderMode {
+            add("Clear Spider Web", #selector(clearWeb)); m.items.last?.isEnabled = model.enabled
+            add("Move Spider to This Display", #selector(placeSpider)); m.items.last?.isEnabled = model.enabled
+        }
         add(overlay.yarn.present ? "Put the Yarn Away" : "Throw a Ball of Yarn", #selector(yarn))
-        m.items.last?.isEnabled = model.enabled
+        m.items.last?.isEnabled = model.enabled && !model.spiderMode
         add("Sound Effects", #selector(toggleSounds), model.sounds)
         m.addItem(.separator())
         add("Customize…", #selector(openStudio), key: ",")
@@ -59,7 +79,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     }
     @objc func toggle() { model.enabled.toggle() }
     @objc func toggleSounds() { model.sounds.toggle(); model.sound(.meow) }
-    @objc func pick(_ i: NSMenuItem) { if let s = i.representedObject as? String { model.selected = s } }
+    @objc func pick(_ i: NSMenuItem) { if let s = i.representedObject as? String { model.spiderMode = false; model.selected = s } }
+    @objc func toggleSpider() { model.spiderMode.toggle() }
+    @objc func clearWeb() { spider.clear() }
+    @objc func placeSpider() {
+        let screen = window?.isVisible == true ? window?.screen : NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })
+        spider.place(on: screen ?? NSScreen.main)
+    }
     @objc func yarn() { overlay.yarn.present ? overlay.yarn.remove() : overlay.yarn.toss(from: NSEvent.mouseLocation) }
     @objc func quit() { NSApp.terminate(nil) }
 
@@ -91,7 +117,8 @@ let args = CommandLine.arguments
 if let i = args.firstIndex(of: "--sheet"), args.count > i + 1 { Still.sheet(args[i + 1]); exit(0) }
 if let i = args.firstIndex(of: "--heroes"), args.count > i + 1 { Still.heroes(args[i + 1]); exit(0) }
 if let i = args.firstIndex(of: "--icon"), args.count > i + 2 { if let g = Still.appIcon(Style.builtins[0], px: Int(args[i + 1])!) { Still.png(g, args[i + 2]) }; exit(0) }
-if args.contains("--logictest") { exit(SelfTest.logic() ? 0 : 1) }
+if let i = args.firstIndex(of: "--spiderpreview"), args.count > i + 1 { exit(SpiderWebCompanion.previewPNG(at: args[i + 1]) ? 0 : 1) }
+if args.contains("--logictest") { let baseline = SelfTest.logic(); let spider = SpiderWebCompanion.logicSelfTest(); exit(baseline && spider ? 0 : 1) }
 let app = NSApplication.shared, delegate = App()
 app.delegate = delegate
 app.setActivationPolicy(.accessory)

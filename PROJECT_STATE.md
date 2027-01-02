@@ -1,5 +1,18 @@
 # Cat Cursor on this Mac
 
+## 2027-01-02 · Mac 1.5.0 (18) release candidate
+
+The signed Apple Silicon candidate executable SHA-256 is
+`a3f4717278d7fb7d05404b8efa249a2593ab4ec898bea29c8d62c7fe07566d09`.
+451 integrated logic checks and the deterministic spider world regression
+passed; 31 dedicated follower/pose checks and six independent desktop spider
+window lifecycle checks passed (click-through, safe frame, sleep/wake, stop).
+The build and a fresh archive extraction passed strict ad hoc signature
+verification. The installed 1.4.7 app, its preferences and login registration
+were not replaced. The original preview was reviewed; full real pointer/UI,
+hardware battery, prolonged multi-display use, Intel and Windows are not
+certified by these tests. Keep v1.4.7 as the stable recovery download.
+
 ## 2026-12-26 10:16 UTC · Mac 1.4.7 (17)
 
 Apple Silicon executable SHA-256 `1a56f52e65d57952a06c9a398b667c3ace8d3ab8fb46c93392373e9daf5ab2a6`.

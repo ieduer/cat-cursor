@@ -38,6 +38,24 @@ Clicks, scrolling, purring and dizzy falls have soft sound effects, and each ani
 
 It also has a ball of yarn you can throw around the screen (in the same menu).
 
+## Spider Web Companion (Mac)
+
+Choose **Spider Web** in the Styles gallery or menu. An independent eight-legged
+spider weaves a web in the corner of your display. Threads stay anchored; the
+spider actually traverses the web. Your normal arrow stays visible and clicks
+pass through the companion. Clear the web or move it to the display containing
+Customize (or the pointer when Customize is closed). Selecting an animal
+returns to the original cursor mode.
+
+![Spider web companion preview](docs/spider-web.png)
+
+The web remains bounded, renews periodically and suspends while the display
+sleeps or the session is inactive. The Cursor tab respects macOS Reduce Motion
+and adapts animal frame pacing to Low Power Mode. Ordinary animals have
+spring-based movement, faster waking and optional quiet idle grooming.
+Existing guardians and all 16 actions remain available.
+See [design audit](docs/desktop-pet-research.md) for the research and limits.
+
 ## 九院爭鋒 · 9 house guardians on Mac
 
 Open **Customize → Styles** and scroll past Emoji. The rows below Midnight show 格物雄獅、致知龍、誠意蜂鳥、正心鹿、明德蒼鷹、至善北極狼、新民獨角獸、熙敬虎鯨、弘毅鳳凰.
@@ -84,6 +102,7 @@ Building icons requires access to Metal and Xcode's command line tools.
 | `Follower.swift` | Reactions to the mouse |
 | `Style.swift` | The built-in characters |
 | `Powers.swift` | The superheroes' powers |
+| `SpiderWeb.swift` | Anchored silk, eight-leg gait, and independent corner panel |
 
 The Windows version is in `windows/` (C#, no extra packages). `dotnet build windows` makes it on a Windows PC, and GitHub builds and tests every change.
 
