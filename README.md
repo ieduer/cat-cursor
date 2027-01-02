@@ -7,7 +7,7 @@ Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fo
 
 ![Characters running and talking](docs/demo.gif)
 
-**[Current Mac preview · 1.5.4 RC1](https://github.com/ieduer/cat-cursor/releases/tag/v1.5.4-rc.1)** · macOS 14 or later. **Not Apple-notarized.** Gatekeeper may refuse this package; do not disable security protections. [Installation and trust status / 安裝及安全說明](docs/macos-install.md).
+**[Latest Mac source · 1.5.4](https://github.com/ieduer/cat-cursor/tree/4ff4ce4749a56b1b19b8d5afcb715bcc4c8372a7)** · macOS 14 or later. Tested locally; a new downloadable release has not been published. **[Previous Mac preview · 1.5.3 RC1](https://github.com/ieduer/cat-cursor/releases/tag/v1.5.3-rc.1)** is not Apple-notarized. Gatekeeper may refuse this package; do not disable security protections. [Installation and trust status / 安裝及安全說明](docs/macos-install.md).
 The old [1.4.7 release](https://github.com/ieduer/cat-cursor/releases/tag/v1.4.7) is a rollback, not the current Mac preview.
 
 **[Download for Windows](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11, new and a little less tested
@@ -16,7 +16,7 @@ The old [1.4.7 release](https://github.com/ieduer/cat-cursor/releases/tag/v1.4.7
 
 ## Install on a Mac
 
-The current download is an **unnotarized preview**. Read the [Mac installation guide](docs/macos-install.md) before opening it. It explains the actual Gatekeeper rejection, architecture, source-only local build alternative, and the future Developer ID notarization gate. If the system doesn't offer an official per-app choice, don't bypass its protections; wait for a notarized build.
+The previously published download is an **unnotarized preview**. The latest 1.5.4 source can be reviewed and built locally. Read the [Mac installation guide](docs/macos-install.md) before opening it. It explains the actual Gatekeeper rejection, architecture, source-only local build alternative, and the future Developer ID notarization gate. If the system doesn't offer an official per-app choice, don't bypass its protections; wait for a notarized build.
 
 ## Install on Windows
 

@@ -1,6 +1,6 @@
 # Cat Cursor on this Mac
 
-## 2027-01-02 · Mac 1.5.4 (22) · Universal preview RC1
+## 2027-01-02 · Mac 1.5.4 (22) · Local universal candidate
 
 Universal executable SHA-256:
 `44032f047ebe1cb502692d47fed094b65b208768128d893b42818dae18c3f523`.
@@ -17,7 +17,8 @@ software installer. The upgrade panel uses the actual bundle version and
 local monotonic seen version, with no repeated startup or downgrade reminder.
 The manual update check opens the repository releases. Actual unattended
 updating is intentionally not enabled: the fail-closed notarization gate
-rejects this ad hoc preview. Existing Developer ID blocker remains.
+rejects this ad hoc preview. Existing Developer ID blocker remains. The
+source is updated on main; a new downloadable preview was not published.
 
 ## 2027-01-02 · Mac 1.5.3 (21) · Universal preview RC1
 

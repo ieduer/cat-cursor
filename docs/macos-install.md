@@ -1,19 +1,19 @@
 # Cat Cursor for macOS: installation and trust status
 # macOS 安裝及安全狀態
 
-**macOS 14 or later. Current preview: 1.5.4 RC1.** The downloadable preview is
+**macOS 14 or later. Latest tested source: 1.5.4.** The previously published 1.5.3 RC1 preview is
 ad hoc signed, **not Apple Developer ID signed or notarized**. A successful
 local test or SHA-256 match does not mean Gatekeeper will accept a downloaded
 app. We reproduced an actual Gatekeeper rejection on a Mac. Do not disable
 Gatekeeper, SIP, or remove security quarantine attributes to make the app run.
 
-**macOS 14 或以上。現版本 1.5.4 RC1 是預覽版，不是 Apple 公證版。**
+**macOS 14 或以上。1.5.4 已完成本機驗證，尚未發布下載包。已發布的 1.5.3 RC1 預覽包不是 Apple 公證版。**
 本機編譯、簽名完整性和 SHA-256 檢查不代表 Apple 已確認該軟件。
 我們已重現下載包被 Gatekeeper 拒絕的情況。請勿關閉安全防護或刪除隔離屬性。
 
 ## Select the correct download
 
-- [Current Mac preview releases](https://github.com/ieduer/cat-cursor/releases/tag/v1.5.4-rc.1) — universal arm64/x86_64 preview only; verify the supplied SHA256SUMS before opening.
+- [Previously published Mac preview](https://github.com/ieduer/cat-cursor/releases/tag/v1.5.3-rc.1) — universal arm64/x86_64 preview only; verify the supplied SHA256SUMS before opening.
 - 1.4.7 is the previous non-preview release, **also not notarized**. It is
   retained for rollback; it does not fix Gatekeeper. The Windows package is separate.
 - The preview assets and SHA-256 hashes are separate from any future
@@ -57,15 +57,16 @@ first. If a download is rejected, report that it is not running; do not
 change the machine's security policy. A source build requires the user to
 trust the actual source and to have an existing compiler.
 
-The following is a pinned, source-only example for the 1.5.4 RC1 build.
+The following is a pinned, source-only example for the 1.5.4 source build.
 Choose a fresh working directory; inspect the checked-out source and
-`build.sh` before running it. Verify the tag commit:
+`build.sh` before running it. Verify the pinned commit:
 
 ```sh
-git clone --branch v1.5.4-rc.1 --depth 1 https://github.com/ieduer/cat-cursor.git
+git clone https://github.com/ieduer/cat-cursor.git
 cd cat-cursor
+git checkout --detach 4ff4ce4749a56b1b19b8d5afcb715bcc4c8372a7
 git rev-parse HEAD
-# Compare the resolved commit to the release tag on GitHub.
+# Compare the resolved commit to the pinned source above.
 git status --short
 # Review the code, then:
 xcode-select --print-path
