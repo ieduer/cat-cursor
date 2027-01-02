@@ -14,8 +14,8 @@ enum Act: String, CaseIterable, Identifiable {
     case idle, walk, run, sit, loading, sleep, wake, leftPaw, rightPaw, bothPaws, drag, fall, purr, stretch, meow, roll
     var id: String { rawValue }
     var label: String {
-        ["idle": "Idle", "walk": "Walk", "run": "Run", "sit": "Sit", "loading": "Loading", "sleep": "Sleep", "wake": "Wake up", "leftPaw": "Left paw", "rightPaw": "Right paw",
-         "bothPaws": "Both paws", "drag": "Drag", "fall": "Spin and fall", "purr": "Purr and turn", "stretch": "Stretch", "meow": "Talk", "roll": "Roll"][rawValue]!
+        L(["idle": "Idle", "walk": "Walk", "run": "Run", "sit": "Sit", "loading": "Loading", "sleep": "Sleep", "wake": "Wake up", "leftPaw": "Left paw", "rightPaw": "Right paw",
+         "bothPaws": "Both paws", "drag": "Drag", "fall": "Spin and fall", "purr": "Purr and turn", "stretch": "Stretch", "meow": "Talk", "roll": "Roll"][rawValue]!)
     }
     /// Length of one play; nil = lasts as long as the situation does.
     var duration: Float? {
@@ -86,6 +86,7 @@ final class Animator {
     var turnRate: Float = 0          // set by the follower: turning speed, and speeding up (+) or braking (-)
     var push: Float = 0
     var reducedMotion = false
+    var toyBeat:ToyBeat?
     let spiderSkeleton = SpiderSkeleton()
     var spiderLegSpan:Float = 1
     var spider = false { didSet { if spider != oldValue { spiderSkeleton.reset() } } }
@@ -176,7 +177,8 @@ final class Animator {
         switch act {
         case .leftPaw, .rightPaw, .bothPaws: rate = 46
         case .walk, .run, .drag, .roll: rate = 34
-        case .sleep, .sit, .loading: rate = 11
+        case .sit: rate = toyBeat == nil ? 11:27
+        case .sleep, .loading: rate = 11
         default: rate = 19
         }
         // Whole-body rotations wrap, so unwind them before blending back.
@@ -313,6 +315,7 @@ final class Animator {
             p.headYaw += bend * 0.35; p.headRoll -= bend * 0.16; p.head.y += bend * 3; p.hip.y -= bend * 2
         }
         house?.gesture(&p, act: act, t: t.truncatingRemainder(dividingBy: 5.4), side: viewSide)
+        if !spider, house == nil, !reducedMotion, act == .sit || act == .idle { toyBeat?.apply(&p) }
         if [.idle, .sit, .walk, .loading].contains(act) {
             if time > blinkAt { p.eyeOpen = 0 }
             if time > twitchAt { p.earBack += 0.3 }

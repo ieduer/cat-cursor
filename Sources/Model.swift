@@ -13,6 +13,9 @@ final class Model: ObservableObject {
     @Published var enabled: Bool { didSet { d.set(enabled, forKey: "enabled"); onToggle?(enabled) } }
     /// Temporary web-building turn by the selected pet, never saved as a new selection.
     @Published var spiderWeaving = false { didSet { if oldValue != spiderWeaving { onMode?() } } }
+    @Published var idleToy:IdleToy { didSet { d.set(idleToy.rawValue,forKey:"idleToy") } }
+    @Published var studioTheme:StudioTheme { didSet { d.set(studioTheme.rawValue,forKey:"studioTheme");changed() } }
+    @Published var language:String { didSet { d.set(language,forKey:"language");AppText.use(language);changed() } }
     @Published var spiderAutoWeave: Bool { didSet { d.set(spiderAutoWeave, forKey:"spiderAutoWeave") } }
     @Published var respectReduceMotion: Bool { didSet { d.set(respectReduceMotion, forKey: "respectReduceMotion"); onMotionSettings?() } }
     @Published var energyAware: Bool { didSet { d.set(energyAware, forKey: "energyAware") } }
@@ -31,7 +34,7 @@ final class Model: ObservableObject {
 
     init(file: URL = Store.folder.appendingPathComponent("styles.json")) {
         self.file = file
-        d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "sounds": true, "soundVolume": 0.5, "spiderAutoWeave": true, "respectReduceMotion": true, "energyAware": true])
+        d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "sounds": true, "soundVolume": 0.5, "spiderAutoWeave": true, "idleToy":"off", "studioTheme":"golden", "language":"system", "respectReduceMotion": true, "energyAware": true])
         // Migrate the removed standalone corner mode to the complete spider pet.
         let oldCorner = d.bool(forKey:"spiderMode")
         let initialSelection = oldCorner ? "orbweaver" : (d.string(forKey:"selected") ?? "midnight")
@@ -39,6 +42,9 @@ final class Model: ObservableObject {
         if oldCorner { d.set(initialSelection,forKey:"selected") }
         d.removeObject(forKey:"spiderMode")
         enabled = d.bool(forKey:"enabled")
+        idleToy=IdleToy(rawValue:d.string(forKey:"idleToy") ?? "") ?? .off
+        studioTheme=StudioTheme(rawValue:d.string(forKey:"studioTheme") ?? "") ?? .golden
+        let lang=d.string(forKey:"language") ?? "system";language=lang;AppText.use(lang)
         spiderAutoWeave = d.bool(forKey:"spiderAutoWeave"); respectReduceMotion = d.bool(forKey: "respectReduceMotion"); energyAware = d.bool(forKey: "energyAware")
         size = min(150, max(36, d.double(forKey: "size"))); opacity = min(1, max(0.3, d.double(forKey: "opacity")))
         hidePointer = d.bool(forKey: "hidePointer"); showDot = d.bool(forKey: "showDot"); hideTyping = d.bool(forKey: "hideTyping"); naps = d.bool(forKey: "naps")
@@ -81,6 +87,23 @@ final class Model: ObservableObject {
         catch { NSAlert(error: error).runModal() }
     }
 
+    func importTranslation() {
+        let p=NSOpenPanel();p.allowedContentTypes=[.json];p.message=L("Choose a local translation JSON file.")
+        guard p.runModal() == .OK,let url=p.url else{return}
+        do { let id=try AppText.importPack(url);objectWillChange.send();language=id }
+        catch { NSAlert(error:error).runModal() }
+    }
+    func removeTranslation() {
+        guard language.hasPrefix("local-") else { return }
+        let a=NSAlert();a.messageText=L("Remove imported language…");a.addButton(withTitle:L("Delete"));a.addButton(withTitle:"Cancel")
+        guard a.runModal() == .alertFirstButtonReturn else {return}
+        do {try AppText.removePack(language);language="system"} catch {NSAlert(error:error).runModal()}
+    }
+    func exportTranslation() {
+        let p=NSSavePanel();p.allowedContentTypes=[.json];p.nameFieldStringValue="cat-cursor-language.json"
+        guard p.runModal() == .OK,let url=p.url else{return}
+        do { try AppText.template().write(to:url,options:.atomic) } catch { NSAlert(error:error).runModal() }
+    }
     var atLogin: Bool {
         get { SMAppService.mainApp.status == .enabled }
         set {

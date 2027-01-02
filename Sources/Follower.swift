@@ -7,7 +7,7 @@ struct MouseSample {
     var leftClicks = 0, rightClicks = 0, otherClicks = 0  // new presses since last frame
     var scroll: CGFloat = 0
     var volume: Float? = nil                              // set when the volume just changed
-    var busy = false, small = false
+    var busy = false, small = false, typed = false
 }
 
 /// Decides what the cat does and where it stands. Position is the cat's feet, in screen points.
@@ -16,6 +16,9 @@ final class Follower {
     var pos = CGPoint(x: 400, y: 400)
     var size: CGFloat = 1                 // points per rig unit
     var allowSleep = true
+    var idleToy:IdleToy = .off
+    var toyAllowed=false
+    var toyGame=ToyGame()
     var spider = false { didSet { anim.spider=spider } }
     /// Calm mode keeps functional pointer responses and reduces spontaneous
     /// decorative gestures and shake-driven full-body spinning.
@@ -43,6 +46,7 @@ final class Follower {
         let dx = m.p.x - from.x, moved = hypot(dx, m.p.y - from.y)
         let wasIdle = idle
         let activeInput = moved > 0 || m.leftClicks + m.rightClicks + m.otherClicks > 0 || m.scroll != 0
+        toyGame.step(dt,kind:idleToy,allowed:toyAllowed && !reducedMotion && !spider && anim.house==nil,interrupted:activeInput || m.typed || m.busy || m.left || m.right || m.other || m.volume != nil)
         if activeInput { idle = 0 } else { idle += dt }
         if idle < wasIdle { nextStretch = .random(in: 12...17) }
         shrink += ((m.small ? 0.62 : 1) - shrink) * CGFloat(1 - exp(-12 * dt))
@@ -147,6 +151,7 @@ final class Follower {
         else if m.busy { anim.play(.loading) }
         else if act == .sleep, idle < 0.1 { anim.play(.wake) }
         else if idle > 40, allowSleep, !anim.held { anim.play(.sleep) }
+        else if toyGame.beat != nil { anim.play(.sit) }
         else if idle > 6 { if !reducedMotion, idle > nextStretch { nextStretch = idle + .random(in: 14...24); anim.play(.stretch, restart: true) } else { anim.play(.sit) } }
         else { anim.play(.idle) }
 
@@ -159,6 +164,7 @@ final class Follower {
             anim.gait = min(4.25,Float(unit)/travel)
         }
         if m.scroll != 0 { anim.rollSpeed = max(4, min(16, Float(abs(m.scroll)) * 1.1 + 4)) * (m.scroll > 0 ? -1 : 1) }
+        anim.toyBeat=(anim.act == .sit || anim.act == .idle) ? toyGame.beat:nil
         if spider { anim.spiderSkeleton.moved(V2(Float((pos.x-oldBody.x)/k),Float((pos.y-oldBody.y)/(k*0.56))),heading:anim.heading) }
         anim.step(Float(dt))
     }
@@ -168,6 +174,7 @@ final class Follower {
         pos = p; last = p; trail = p; glide = .zero; velocity = 0; idle = 0
         reversals.removeAll(keepingCapacity: true); dirX = 0; runX = 0; runStart = clock
         wanted = anim.heading
+        toyGame.reset();anim.toyBeat=nil
         if spider { anim.spiderSkeleton.reset() }
     }
 }

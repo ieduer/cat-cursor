@@ -7,7 +7,7 @@ Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fo
 
 ![Characters running and talking](docs/demo.gif)
 
-**[Current Mac preview · 1.5.3 RC1](https://github.com/ieduer/cat-cursor/releases/tag/v1.5.3-rc.1)** · macOS 14 or later. **Not Apple-notarized.** Gatekeeper may refuse this package; do not disable security protections. [Installation and trust status / 安裝及安全說明](docs/macos-install.md).
+**[Current Mac preview · 1.5.4 RC1](https://github.com/ieduer/cat-cursor/releases/tag/v1.5.4-rc.1)** · macOS 14 or later. **Not Apple-notarized.** Gatekeeper may refuse this package; do not disable security protections. [Installation and trust status / 安裝及安全說明](docs/macos-install.md).
 The old [1.4.7 release](https://github.com/ieduer/cat-cursor/releases/tag/v1.4.7) is a rollback, not the current Mac preview.
 
 **[Download for Windows](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11, new and a little less tested
@@ -36,6 +36,27 @@ The app asks for no permissions and never goes online. On a Mac, to turn the cat
 Clicks, scrolling, purring and dizzy falls have soft sound effects, and each animal has its own voice. Turn them on or off in the app's icon menu, or set the volume in the **Cursor** tab.
 
 It also has a ball of yarn you can throw around the screen (in the same menu).
+
+## Idle play, languages and themes (Mac)
+
+New in 1.5.4: choose **Idle play** from the menu or Cursor tab. Yarn, a wind-up
+mouse, feather, plush fish and Surprise are optional; the default is Off.
+Supported ordinary pets may play after a quiet interval. Input, other
+interactions and Reduce Motion stop play promptly; Spider, the nine guardians
+and imported picture pets remain unchanged. The preview does not enable
+background play. Use the Language and Theme menus in Customize to choose
+system language or English, 繁體中文, 简体中文, 日本語, Français or Español,
+and Golden, Rose yarn or Ocean mist. Import/export a local custom JSON
+translation through the Language menu. No online translation or photo service.
+
+A small **What's new / 新版本內容** panel appears once when a newer version
+first runs, including after an update by an installer. It never interrupts
+with a modal dialog, never requests notification permissions, and can be
+reopened from the menu. **Check for Updates…** opens the official release
+list only; automatic downloading and applying updates is deliberately
+disabled until a verified notarized update channel exists.
+
+![Four original idle toys in three poses](docs/toys-preview.png)
 
 ## Spider / 蜘蛛 — a full spider pet (Mac)
 

@@ -1,5 +1,24 @@
 # Cat Cursor on this Mac
 
+## 2027-01-02 · Mac 1.5.4 (22) · Universal preview RC1
+
+Universal executable SHA-256:
+`44032f047ebe1cb502692d47fed094b65b208768128d893b42818dae18c3f523`.
+509 integrated checks each on arm64 native, x86_64 via existing Rosetta and
+an isolated ad hoc Hardened Runtime bundle. Thirteen actual window/menu
+checks passed, including Spider handoff and the real non-activating upgrade
+panel. Installed bundle verified against the fresh extraction; one running
+instance and Midnight selection preserved, first notice visible and stored as
+1.5.4. Reviewed the four original toy render sequence and Traditional Chinese
+studio; curated controls exceed 4.5:1 on both page/card backgrounds. 156
+English UI keys and 780 translated strings; local custom JSON validation.
+Idle play defaults off; no additional event monitors, network service or
+software installer. The upgrade panel uses the actual bundle version and
+local monotonic seen version, with no repeated startup or downgrade reminder.
+The manual update check opens the repository releases. Actual unattended
+updating is intentionally not enabled: the fail-closed notarization gate
+rejects this ad hoc preview. Existing Developer ID blocker remains.
+
 ## 2027-01-02 · Mac 1.5.3 (21) · Universal preview RC1
 
 Universal executable SHA-256:

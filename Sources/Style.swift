@@ -4,7 +4,7 @@ import simd
 enum Animal: String, Codable, CaseIterable, Identifiable {
     case cat, fox, bunny, bear, dog, picture, spider
     var id: String { rawValue }
-    var label: String { self == .picture ? "Picture / emoji" : rawValue.capitalized }
+    var label: String { L(self == .picture ? "Picture / emoji" : rawValue.capitalized) }
     var word: String {
         switch self {
         case .cat: return "MEOW!"
@@ -21,13 +21,13 @@ enum Animal: String, Codable, CaseIterable, Identifiable {
 enum Pattern: Int, Codable, CaseIterable, Identifiable {
     case solid, tabby, tuxedo, patches, points, spots, suit, hood
     var id: Int { rawValue }
-    var label: String { ["Solid", "Tabby stripes", "Tuxedo", "Patches", "Dark points", "Spots", "Hero suit and mask", "Hero suit and hood"][rawValue] }
+    var label: String { L(["Solid", "Tabby stripes", "Tuxedo", "Patches", "Dark points", "Spots", "Hero suit and mask", "Hero suit and hood"][rawValue]) }
 }
 
 enum Accessory: String, Codable, CaseIterable, Identifiable {
     case none, collar, bow, santa, cape
     var id: String { rawValue }
-    var label: String { ["none": "None", "collar": "Collar and bell", "bow": "Bow", "santa": "Santa hat", "cape": "Cape"][rawValue]! }
+    var label: String { L(["none": "None", "collar": "Collar and bell", "bow": "Bow", "santa": "Santa hat", "cape": "Cape"][rawValue]!) }
 }
 
 /// Everything that makes one character look different from another. Colours are "RRGGBB".

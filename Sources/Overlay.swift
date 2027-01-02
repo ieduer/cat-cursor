@@ -58,8 +58,10 @@ func overlayWindow(_ size: CGSize, level: Int) -> NSWindow {
 struct TypingFade {
     private(set) var hiding = false
     private(set) var alpha: CGFloat = 1
-    mutating func step(_ dt: Double, enabled: Bool, pressed: Bool, idle: Double) {
-        if !enabled || idle < 0.05 { hiding = false }
+    private var quietSinceKey:Double=0
+    mutating func step(_ dt: Double, enabled: Bool, pressed: Bool, idle: Double, toyPlaying:Bool=false) {
+        if pressed { quietSinceKey=0 } else { quietSinceKey+=dt }
+        if !enabled || idle < 0.05 || (toyPlaying && quietSinceKey>=30) { hiding = false }
         else if pressed && idle > 0.3 { hiding = true }
         let target: CGFloat = hiding ? 0 : 1
         alpha += (target - alpha) * CGFloat(1 - exp(-10 * dt))
@@ -276,6 +278,8 @@ final class Overlay: NSObject {
         if let s = script { scriptT += dt; guard let x = s(scriptT) else { NSApp.terminate(nil); return }; m = x } else { m = sample() }
 
         let pressed = m.leftClicks + m.rightClicks + m.otherClicks > 0
+        let kc = script == nil ? CGEventSource.counterForEventType(.combinedSessionState,eventType:.keyDown):keys
+        m.typed = script == nil && kc != keys
         if !pressed && slow >= 0.2 { slow = 0; if script == nil { slowPoll(now) } }
         let k = CGFloat(model.size) / 100
         follower.size = k; follower.allowSleep = model.naps
@@ -285,6 +289,8 @@ final class Overlay: NSObject {
         follower.reducedMotion = reduced
         let wasP = follower.pos
         follower.anim.house = style.house
+        follower.idleToy=model.idleToy
+        follower.toyAllowed=IdleToy.supports(style) && !menuOpen && !yarn.present
         follower.spider = style.animal == .spider && style.house == nil
         follower.anim.spiderLegSpan = style.ears
         follower.step(dt, m)
@@ -292,10 +298,9 @@ final class Overlay: NSObject {
 
         // Step aside while typing, like the normal pointer does.
         if script == nil {
-            let kc = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
             let wasHidden = fade.hiding
             if pressed { fade = TypingFade() }
-            fade.step(dt, enabled: model.hideTyping, pressed: kc != keys, idle: follower.idle)
+            fade.step(dt, enabled: model.hideTyping, pressed: m.typed, idle: follower.idle,toyPlaying:follower.anim.toyBeat != nil)
             if (tick == 1 || wasHidden) && !fade.hiding { identifyArrow() }
             keys = kc
         }
@@ -360,7 +365,7 @@ final class Overlay: NSObject {
         }
 
         // Napping costs next to nothing: drop the frame rate when little is happening.
-        let quiet = follower.idle > 1.5 && hypot(follower.pos.x - wasP.x, follower.pos.y - wasP.y) < 0.05 && !yarn.moving && !power.showing
+        let quiet = follower.idle > 1.5 && hypot(follower.pos.x - wasP.x, follower.pos.y - wasP.y) < 0.05 && !yarn.moving && !power.showing && follower.anim.toyBeat == nil
         let want = CursorFrameBudget.preferred(quiet: quiet, sleeping: follower.anim.act == .sleep, idle: follower.idle, energySaving: energySaving)
         let ceiling = CursorFrameBudget.maximum(preferred: want, energySaving: energySaving)
         if l.preferredFrameRateRange.preferred != want || l.preferredFrameRateRange.maximum != ceiling { l.preferredFrameRateRange = CAFrameRateRange(minimum: min(15, want), maximum: ceiling, preferred: want) }

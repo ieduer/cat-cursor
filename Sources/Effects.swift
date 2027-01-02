@@ -3,6 +3,7 @@ import AppKit
 /// Hand-drawn extras around the character: speech bubble, Zzz, hearts, stars, tap marks.
 enum Effects {
     static func active(_ a: Animator) -> Bool {
+        if a.toyBeat != nil { return true }
         switch a.act {
         case .leftPaw, .rightPaw, .bothPaws, .sleep, .meow, .purr, .fall: return true
         case .loading: return a.house != nil
@@ -88,6 +89,7 @@ enum Effects {
             }
         default: break
         }
+        if let toy=a.toyBeat,IdleToy.supports(s) { toy.draw(c,heading:a.heading) }
         if bones {
             let cols = ["E8536B", "4FB3E0", "E8536B", "4FB3E0", "9A6BE8", "E5B437", "62D08C", "62D08C"]
             for (i, b) in f.bones.enumerated() {

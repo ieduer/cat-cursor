@@ -72,6 +72,74 @@ enum SelfTest {
             check("Orb Weaver movement or click wakes after grace",!turn.shouldReturn(pointer:CGPoint(x:20,y:20),now:100.4,buttons:43) && !turn.shouldReturn(pointer:CGPoint(x:12,y:20),now:102,buttons:42) && turn.shouldReturn(pointer:CGPoint(x:18,y:20),now:102,buttons:42) && turn.shouldReturn(pointer:CGPoint(x:10,y:20),now:102,buttons:43))
         } else { check("Orb Weaver built-in exists",false) }
 
+        check("system language resolves Traditional separately from Simplified",
+              AppText.preferred(["zh-HK"])=="zh-Hant" && AppText.preferred(["zh-Hans-CN"])=="zh-Hans" && AppText.preferred(["ja-JP"])=="ja" && AppText.preferred(["de-DE","es-MX"])=="es")
+        let oldLanguage=AppText.active
+        for code in ["zh-Hant","zh-Hans","fr","es","ja"] {
+            AppText.use(code)
+            check("UI language translates controls "+code,L("Walk") != "Walk" && L("Customize…") != "Customize…" && L("not a key")=="not a key")
+        };AppText.use(oldLanguage)
+        func pack(_ name:String,_ strings:[String:String])->Data { try! JSONEncoder().encode(AppText.Pack(name:name,strings:strings)) }
+        check("translation accepts a valid text-only pack", (try? AppText.decode(pack("Test",["Walk":"W"]))) != nil)
+        check("translation rejects unknown keys and controls", (try? AppText.decode(pack("Test",["execute":"bad"]))) == nil && (try? AppText.decode(pack("Test",["Walk":"\u{202E}W"]))) == nil)
+        check("translation rejects oversized data", (try? AppText.decode(Data(repeating:32,count:131073))) == nil)
+        check("all curated themes have different accent colours",Set(StudioTheme.allCases.map(\.accentHex)).count==StudioTheme.allCases.count)
+        check("theme controls have 4.5:1 contrast on editor backgrounds",StudioTheme.allCases.allSatisfy {
+            StudioTheme.contrast($0.controlHex,$0.backgroundHex)>=4.5 && StudioTheme.contrast($0.controlHex,$0.cardHex)>=4.5
+        })
+        if ProcessInfo.processInfo.environment["CATCURSOR_DIR"] != nil {
+            let m=Model(),old=(m.language,m.idleToy,m.studioTheme)
+            m.language="zh-Hant";m.idleToy = .fish;m.studioTheme = .ocean
+            let n=Model()
+            check("locale, toy, and theme preferences persist",n.language=="zh-Hant" && n.idleToy == .fish && n.studioTheme == .ocean)
+            (m.language,m.idleToy,m.studioTheme)=old
+        }
+        check("release notice first launch and numeric upgrade",UpdateNotice.shouldShow(current:"1.5.4",previous:nil) && UpdateNotice.shouldShow(current:"1.5.10",previous:"1.5.9"))
+        check("release notice no repeat or downgrade",!UpdateNotice.shouldShow(current:"1.5.4",previous:"1.5.4") && !UpdateNotice.shouldShow(current:"1.5.3",previous:"1.5.4"))
+        check("release notice malformed current version rejected",!UpdateNotice.shouldShow(current:"",previous:nil) && !UpdateNotice.shouldShow(current:"1.x",previous:"1.5.3"))
+        let noticeSuite="local.catcursor.notice."+UUID().uuidString
+        if let d=UserDefaults(suiteName:noticeSuite) {
+            check("update notice only first launch of each release",UpdateNotice.pending(d,version:"1.5.4"))
+            UpdateNotice.markShown(d,version:"1.5.4")
+            UpdateNotice.markShown(d,version:"1.5.3")
+            check("seen version is monotonic and stored",!UpdateNotice.pending(d,version:"1.5.4") && d.string(forKey:UpdateNotice.seenKey)=="1.5.4" && UpdateNotice.pending(d,version:"1.5.5"))
+            d.removePersistentDomain(forName:noticeSuite)
+        }
+        var game=ToyGame()
+        for _ in 0..<719 { game.step(1/60,kind:.mouse,allowed:true,interrupted:false) }
+        check("idle toy does not start before quiet 12 seconds",game.beat==nil)
+        for _ in 0..<5 { game.step(1/60,kind:.mouse,allowed:true,interrupted:false) }
+        check("idle mouse toy starts after quiet time",game.beat?.kind == .mouse)
+        game.step(1/60,kind:.mouse,allowed:true,interrupted:true)
+        check("toy interrupts immediately on input",game.beat==nil && game.calm==0)
+        var seen=Set<String>()
+        for _ in 0..<4 {
+            game.reset()
+            for _ in 0..<122 {game.step(0.1,kind:.surprise,allowed:true,interrupted:false)}
+            if let b=game.beat {seen.insert(b.kind.rawValue)}
+        }
+        check("surprise toy visits all four options",seen.count==4)
+        for toy in IdleToy.playable {
+            var finite=true,changes=Set<String>()
+            for n in 0..<72 {
+                let beat=ToyBeat(kind:toy,seconds:Float(n)/6),q=beat.spot
+                var pose=Pose();beat.apply(&pose)
+                finite=finite && [q.x,q.y,q.z,pose.head.x,pose.fl.z,pose.fr.z].allSatisfy{$0.isFinite} && simd_length(q)<90
+                changes.insert(String(format:"%.1f,%.1f,%.1f",pose.head.x,pose.fl.z,pose.fr.z))
+            }
+            check("original idle toy moves and coordinates poses "+toy.rawValue,finite && changes.count>5)
+        }
+        let tf=fresh();tf.idleToy = .feather;tf.toyAllowed=true
+        for _ in 0..<780 {tf.step(1/60,at(500,500))}
+        check("optional toy integrates with existing sitting animation",tf.anim.toyBeat?.kind == .feather)
+        var typed=at(500,500);typed.typed=true;tf.step(1/60,typed)
+        check("typing suppresses toy without recording keys",tf.anim.toyBeat==nil)
+        check("spider and painted guardians retain their own idle behaviors",Style.builtins.filter{$0.animal == .spider || $0.house != nil}.allSatisfy{!IdleToy.supports($0)})
+        var fadeToy=TypingFade();fadeToy.step(1/60,enabled:true,pressed:true,idle:8)
+        for _ in 0..<1799 {fadeToy.step(1/60,enabled:true,pressed:false,idle:12,toyPlaying:true)}
+        check("typing keeps pointer native before 30 seconds quiet",fadeToy.hiding)
+        for _ in 0..<5 {fadeToy.step(1/60,enabled:true,pressed:false,idle:42,toyPlaying:true)}
+        check("optional play may return after long quiet typing pause",!fadeToy.hiding)
         var f = fresh(); check("settles to idle", f.anim.act == .idle, f.anim.act.rawValue)
         let paw = projectGround(cos(f.anim.heading) * 33, sin(f.anim.heading) * 33)
         check("paws rest on the pointer", hypot(f.pos.x + CGFloat(paw.x) * 0.72 - 500, f.pos.y + CGFloat(paw.y) * 0.72 - 501) < 2)

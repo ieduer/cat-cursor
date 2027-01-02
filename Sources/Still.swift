@@ -2,12 +2,12 @@ import AppKit
 
 /// Still pictures: gallery thumbnails, app icon, menu bar icon, test sheets.
 enum Still {
-    static func image(_ s: Style, act: Act = .idle, t: Float = 0, heading: Float = -2.3, scale: CGFloat = 2, crop: CGRect = CGRect(x: 0, y: 0, width: 240, height: 220), shadow: Float = 1, bones: Bool = false, tweak: ((inout Pose) -> Void)? = nil) -> CGImage? {
+    static func image(_ s: Style, act: Act = .idle, t: Float = 0, heading: Float = -2.3, scale: CGFloat = 2, crop: CGRect = CGRect(x: 0, y: 0, width: 240, height: 220), shadow: Float = 1, bones: Bool = false, toy:ToyBeat? = nil, tweak: ((inout Pose) -> Void)? = nil) -> CGImage? {
         let w = Int(crop.width * scale), h = Int(crop.height * scale)
         guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         let a = Animator(); a.heading = heading; a.house = s.house; a.spider = s.animal == .spider; a.spiderLegSpan = s.ears
         if act == .walk { a.gait = 1.6 } else if act == .run { a.gait = 2.6 }
-        a.play(act); a.seek(t)
+        a.play(act); a.seek(t); if let toy {a.toyBeat=toy;a.snap()}
         c.scaleBy(x: scale, y: scale); c.translateBy(x: -crop.minX, y: -crop.minY)
         if s.animal == .picture {
             guard let g = Sticker.image(s) else { return nil }
@@ -30,13 +30,13 @@ enum Still {
         return image(s, act: .sit, heading: -1.75, scale: px / side, crop: CGRect(x: 120 - side / 2, y: 58 + 34, width: side, height: side), shadow: 0) { $0.headPitch = 0.3; $0.headRoll = 0.1; $0.eyeOpen = 1; $0.earBack = 0 }
     }
 
-    static func appIcon(_ s: Style, px: Int) -> CGImage? {
+    static func appIcon(_ s: Style, px: Int, theme:StudioTheme = .golden) -> CGImage? {
         guard let c = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         let S = CGFloat(px) / 1024; c.scaleBy(x: S, y: S); c.interpolationQuality = .high
         let r = CGRect(x: 100, y: 100, width: 824, height: 824), path = CGPath(roundedRect: r, cornerWidth: 186, cornerHeight: 186, transform: nil)
-        c.saveGState(); c.setShadow(offset: CGSize(width: 0, height: -10 * S), blur: 24 * S, color: NSColor(white: 0, alpha: 0.3).cgColor); c.addPath(path); c.setFillColor(NSColor(hex: "E5B437").cgColor); c.fillPath(); c.restoreGState()
+        c.saveGState(); c.setShadow(offset: CGSize(width: 0, height: -10 * S), blur: 24 * S, color: NSColor(white: 0, alpha: 0.3).cgColor); c.addPath(path); c.setFillColor(NSColor(hex:theme.accentHex).cgColor); c.fillPath(); c.restoreGState()
         c.addPath(path); c.clip()
-        let g = CGGradient(colorsSpace: nil, colors: [NSColor(hex: "F3CB57").cgColor, NSColor(hex: "DDA526").cgColor] as CFArray, locations: nil)!
+        let g = CGGradient(colorsSpace: nil, colors: [NSColor(hex:theme.iconTop).cgColor, NSColor(hex:theme.iconBottom).cgColor] as CFArray, locations: nil)!
         c.drawLinearGradient(g, start: CGPoint(x: 0, y: 924), end: CGPoint(x: 0, y: 100), options: [])
         if s.animal == .picture { if let i = Sticker.image(s) { c.draw(i, in: r.insetBy(dx: 110, dy: 110)) } }
         else if s.animal == .spider {
@@ -68,6 +68,24 @@ enum Still {
             }
         }
         if let i = c.makeImage() { png(i, path) }
+    }
+
+    static func toySheet(_ path:String)->Bool {
+        let cw=230,ch=180,W=cw*3,H=ch*4
+        guard let c=CGContext(data:nil,width:W,height:H,bitsPerComponent:8,bytesPerRow:0,space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        for (r,toy) in IdleToy.playable.enumerated() {
+            for (col,t) in [Float(0.62),1.83,2.81].enumerated() {
+                let x=CGFloat(col*cw),y=CGFloat(H-(r+1)*ch),dark=(col+r)%2==1
+                c.setFillColor(NSColor(hex:dark ? "31343A":"F3F0EA").cgColor);c.fill(CGRect(x:x,y:y,width:CGFloat(cw),height:CGFloat(ch)))
+                if let g=image(Style.builtins[0],act:.sit,t:t,heading:-0.65,scale:1.25,crop:CGRect(x:42,y:28,width:170,height:148),toy:ToyBeat(kind:toy,seconds:t)) {
+                    c.draw(g,in:CGRect(x:x+6,y:y+18,width:218,height:159))
+                } else { return false }
+                NSGraphicsContext.current=NSGraphicsContext(cgContext:c,flipped:false)
+                NSAttributedString(string:"\(toy.rawValue) · \(t)s",attributes:[.font:NSFont.systemFont(ofSize:12,weight:.semibold),.foregroundColor:dark ? NSColor.white:NSColor.black]).draw(at:CGPoint(x:x+10,y:y+5))
+                NSGraphicsContext.current=nil
+            }
+        }
+        guard let g=c.makeImage() else{return false};png(g,path);return true
     }
 
     static func spiderPetSheet(_ path:String) -> Bool {
