@@ -1,13 +1,13 @@
 #!/bin/zsh
-# --local DIR builds for this Mac in a fresh directory, without zipping or installing.
+# --local DIR builds for this Mac; --package DIR builds a universal ZIP. Both require a fresh directory.
 set -euo pipefail
 cd "$(dirname "$0")"
 mode="${1:-install}"
 case "$mode" in
-  --local) [[ $# == 2 ]] || { echo "Usage: ./build.sh --local NEW_DIRECTORY" >&2; exit 2; }
+  --local|--package) [[ $# == 2 ]] || { echo "Usage: ./build.sh [--local|--package] NEW_DIRECTORY" >&2; exit 2; }
            out="$2"; mkdir -- "$out" ;;
   install|--no-install) out=build; rm -rf build ;;
-  *) echo "Usage: ./build.sh [--no-install | --local NEW_DIRECTORY]" >&2; exit 2 ;;
+  *) echo "Usage: ./build.sh [--no-install | --local NEW_DIRECTORY | --package NEW_DIRECTORY]" >&2; exit 2 ;;
 esac
 APP="$out/Cat Cursor.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$out/Cat.iconset"
@@ -17,10 +17,10 @@ else
   # Distribution builds support both Apple Silicon and Intel.
   pids=()
   for arch in arm64 x86_64; do
-    swiftc -O -wmo -target $arch-apple-macos14.0 -o build/CatCursor-$arch Sources/*.swift & pids+=($!)
+    swiftc -O -wmo -target $arch-apple-macos14.0 -o "$out/CatCursor-$arch" Sources/*.swift & pids+=($!)
   done
   for p in $pids; do wait $p; done
-  lipo -create build/CatCursor-arm64 build/CatCursor-x86_64 -output "$APP/Contents/MacOS/CatCursor"
+  lipo -create "$out/CatCursor-arm64" "$out/CatCursor-x86_64" -output "$APP/Contents/MacOS/CatCursor"
 fi
 
 pids=()
@@ -42,8 +42,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleExecutable</key><string>CatCursor</string>
     <key>CFBundleIconFile</key><string>Cat</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.5.2</string>
-    <key>CFBundleVersion</key><string>20</string>
+    <key>CFBundleShortVersionString</key><string>1.5.3</string>
+    <key>CFBundleVersion</key><string>21</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
@@ -56,8 +56,8 @@ cp Beasts/*-icon.webp Beasts/*-skin.webp Beasts/*.mesh "$APP/Contents/Resources/
 codesign --force --deep --sign - -r='designated => identifier "local.catcursor"' "$APP"
 codesign --verify --deep --strict "$APP"
 [[ "$mode" == --local ]] && { echo "Built: $APP"; exit 0; }
-ditto -c -k --keepParent "$APP" build/Cat-Cursor.zip
-[[ "$mode" == "--no-install" ]] && { echo "Built: build/Cat-Cursor.zip"; exit 0; }
+ditto -c -k --keepParent "$APP" "$out/Cat-Cursor.zip"
+[[ "$mode" == "--no-install" || "$mode" == "--package" ]] && { echo "Built (ad hoc preview, not notarized): $out/Cat-Cursor.zip"; exit 0; }
 mkdir -p ~/Applications
 if [[ -e ~/Applications/"Cat Cursor.app" || -L ~/Applications/"Cat Cursor.app" ]]; then
   echo "Quit Cat Cursor and move the existing app aside before installing the new build." >&2

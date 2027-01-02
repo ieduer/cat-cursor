@@ -1,5 +1,32 @@
 # Cat Cursor on this Mac
 
+## 2027-01-02 · Mac 1.5.3 (21) · Universal preview RC1
+
+Universal executable SHA-256:
+`ac32a12ea7dd6d4bee0a8a0f2edfa21bbcb7971838a252ece83be25d268bd4b3`.
+Both arm64 native and x86_64 under previously installed Rosetta passed 479
+logic checks each, with another 479 in an ad hoc Hardened Runtime test bundle.
+Nine actual App integration checks passed, including direct Spider menu
+entry, second featured gallery item, pet-specific weaving and native pointer
+recovery. No independent corner mode; old stored corner choice migrates to
+Spider. Five density checks and nine web lifecycle checks passed. Fourteen
+spokes, eight capture rings and 157 anchored segments complete at 14.52 s;
+3/6/10/15 s samples contain 22/35/74/157 fixed edges. Full web bitmap render
+at 440×440: 0.606 ms median and 0.902 ms p95 in 360 offscreen physics/draw
+frames, not real desktop CPU/power. Installed universal bundle verified,
+original app and settings backed up, existing Midnight selection preserved.
+
+**Public distribution blocker:** the downloaded 1.5.2 ad hoc archive was
+explicitly rejected by macOS Gatekeeper. No valid Developer ID Application
+identity is present locally. The 1.5.3 preview is still not notarized.
+The new release script and gate reject missing credentials and an ad hoc
+universal app, and require approved Apple notarization, stapling and a fresh
+archive Gatekeeper assessment. No Apple request or payment was made.
+The hardened test verifies compatibility locally, not Apple acceptance.
+The official zero-approval download requires developer authorization and
+an independent quarantined-download launch check. No new system permissions
+or security-policy changes.
+
 ## 2027-01-02 · Mac 1.5.2 (20) · Spring-rig Orb Weaver RC1
 
 Apple Silicon executable SHA-256:

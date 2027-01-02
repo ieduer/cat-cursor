@@ -2,9 +2,10 @@
 
 This is the operating guide for the local macOS branch of ieduer/cat-cursor.
 The repository's [README](README.md) documents installation, controls, builds and settings.
-The macOS 1.4.7 arm64 ZIP, House-Motion.mp4 and SHA256SUMS.txt are distributed through ieduer/cat-cursor Releases.
-Use the matching source tag and verify the checksum before installation.
-Version v1.4.6 is the preceding arm64 recovery package. Keep application data in place.
+Mac 1.5.3 RC1 is the current unnotarized preview. The 1.4.7 release and earlier
+versions are recovery packages, not notarized alternatives. Use the matching
+source tag and verify the checksum before installation. Keep user data in place.
+See [installation and trust status](docs/macos-install.md) and the notarization gate below.
 
 ## 2026-12-26 10:16 UTC · Guardian movement
 
@@ -155,3 +156,25 @@ restoring a known good file and keep both versions until verified.
 For a first install, quit and move only the installed bundle to the Trash to revert.
 To reproduce the original app use commit adaa24d51a9ce0a318a520942b54273c964d67bd
 in an isolated checkout. Keep published tags and prior recovery packages intact.
+
+
+## Public release policy: notarization
+
+The ad hoc preview passed local signature and logic verification but received
+**rejected** from Gatekeeper on a clean extracted downloaded artifact. Do not
+set that preview as an unqualified stable download, bypass security, or advise
+an automatic per-app approval. The durable fix requires a Developer ID identity;
+as of 2027-01-02, zero suitable valid Developer ID Application identities were
+observed on the project Mac. That is an explicit release blocker, not an
+application crash or a reason to lower system security.
+
+Use `Scripts/notarize-release.sh NEW_DIRECTORY` after a legitimately authorized
+owner supplies `CATCURSOR_DEVELOPER_ID_SHA1` (certificate fingerprint, not a
+password) and `CATCURSOR_NOTARY_PROFILE` (existing notarytool Keychain profile).
+Use Apple's official Keychain-profile setup; do not store passwords in a repo,
+script, shell history, issue or release notes. The script preflights both before
+building, enables Hardened Runtime without exception entitlements, requires the
+Apple Accepted receipt, staples the ticket, re-archives, freshly extracts, and
+runs `Scripts/check-notarized-release.sh` against the actual bundle. Verify a new
+quarantined download on another supported Mac before promoting its tag to Latest.
+Public package signing and user identity approval are separate from local builds.

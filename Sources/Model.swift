@@ -9,10 +9,8 @@ final class Model: ObservableObject {
     private var needsBackup = false
     @Published private(set) var styleNotice: String?
     @Published var custom: [Style] = [] { didSet { scheduleSave() } }
-    @Published var selected: String { didSet { d.set(selected, forKey: "selected"); if oldValue != selected { if spiderMode { spiderMode = false }; if spiderWeaving { spiderWeaving = false } }; changed() } }
+    @Published var selected: String { didSet { d.set(selected, forKey: "selected"); if oldValue != selected && spiderWeaving { spiderWeaving = false }; changed() } }
     @Published var enabled: Bool { didSet { d.set(enabled, forKey: "enabled"); onToggle?(enabled) } }
-    /// Separate pet mode keeps the OS pointer and never changes the selected style.
-    @Published var spiderMode: Bool { didSet { d.set(spiderMode, forKey: "spiderMode"); if spiderMode && spiderWeaving { spiderWeaving = false }; onMode?() } }
     /// Temporary web-building turn by the selected pet, never saved as a new selection.
     @Published var spiderWeaving = false { didSet { if oldValue != spiderWeaving { onMode?() } } }
     @Published var spiderAutoWeave: Bool { didSet { d.set(spiderAutoWeave, forKey:"spiderAutoWeave") } }
@@ -33,9 +31,15 @@ final class Model: ObservableObject {
 
     init(file: URL = Store.folder.appendingPathComponent("styles.json")) {
         self.file = file
-        d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "sounds": true, "soundVolume": 0.5, "spiderMode": false, "spiderAutoWeave": true, "respectReduceMotion": true, "energyAware": true])
-        selected = d.string(forKey: "selected") ?? "midnight"; enabled = d.bool(forKey: "enabled")
-        spiderMode = d.bool(forKey: "spiderMode"); spiderAutoWeave = d.bool(forKey:"spiderAutoWeave"); respectReduceMotion = d.bool(forKey: "respectReduceMotion"); energyAware = d.bool(forKey: "energyAware")
+        d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "sounds": true, "soundVolume": 0.5, "spiderAutoWeave": true, "respectReduceMotion": true, "energyAware": true])
+        // Migrate the removed standalone corner mode to the complete spider pet.
+        let oldCorner = d.bool(forKey:"spiderMode")
+        let initialSelection = oldCorner ? "orbweaver" : (d.string(forKey:"selected") ?? "midnight")
+        selected = initialSelection
+        if oldCorner { d.set(initialSelection,forKey:"selected") }
+        d.removeObject(forKey:"spiderMode")
+        enabled = d.bool(forKey:"enabled")
+        spiderAutoWeave = d.bool(forKey:"spiderAutoWeave"); respectReduceMotion = d.bool(forKey: "respectReduceMotion"); energyAware = d.bool(forKey: "energyAware")
         size = min(150, max(36, d.double(forKey: "size"))); opacity = min(1, max(0.3, d.double(forKey: "opacity")))
         hidePointer = d.bool(forKey: "hidePointer"); showDot = d.bool(forKey: "showDot"); hideTyping = d.bool(forKey: "hideTyping"); naps = d.bool(forKey: "naps")
         sounds = d.bool(forKey: "sounds"); soundVolume = d.double(forKey: "soundVolume")
@@ -50,6 +54,12 @@ final class Model: ObservableObject {
         }
     }
     var all: [Style] { Style.builtins + custom }
+    /// Midnight and Spider always lead; do not reorder the stored built-ins.
+    var featuredStyles:[Style] {
+        let pool=custom.reversed()+Style.builtins
+        return ["midnight","orbweaver"].compactMap { id in pool.first(where:{$0.id==id}) } + pool.filter { $0.id != "midnight" && $0.id != "orbweaver" }
+    }
+    func selectSpider() { if spiderWeaving { spiderWeaving=false }; selected="orbweaver" }
     var current: Style { custom.first { $0.id == selected } ?? Style.builtins.first { $0.id == selected } ?? Style.builtins[0] }
 
     /// Changing a built-in style makes a copy first, so the originals always stay.

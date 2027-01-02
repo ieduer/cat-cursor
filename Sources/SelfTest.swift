@@ -164,10 +164,18 @@ enum SelfTest {
         check("turns back to face you", abs(wrapAngle(f.anim.heading + 0.8)) < 0.1, "\(f.anim.heading)")
         if ProcessInfo.processInfo.environment["CATCURSOR_DIR"] != nil {
             let q = Model(), was = (q.sounds, q.soundVolume);
-            let settings = (q.spiderMode,q.respectReduceMotion,q.energyAware); q.spiderMode = true; q.respectReduceMotion = false; q.energyAware = false
-            check("companion and motion settings persist", { let r = Model(); return r.spiderMode && !r.respectReduceMotion && !r.energyAware }())
-            q.selected = q.selected == "midnight" ? "marmalade" : "midnight"; check("selecting an existing animal leaves spider mode", !q.spiderMode)
-            (q.spiderMode,q.respectReduceMotion,q.energyAware) = settings; q.sounds = false; q.soundVolume = 0.3
+            let defaults=UserDefaults(suiteName:"local.catcursor.test")!
+            let settings=(q.spiderAutoWeave,q.respectReduceMotion,q.energyAware,q.selected)
+            q.spiderAutoWeave=false;q.respectReduceMotion=false;q.energyAware=false
+            check("spider and motion settings persist",{ let r=Model();return !r.spiderAutoWeave && !r.respectReduceMotion && !r.energyAware }())
+            defaults.set(true,forKey:"spiderMode")
+            let migrated=Model()
+            check("old standalone web migration chooses complete Spider",migrated.selected=="orbweaver" && !defaults.bool(forKey:"spiderMode") && !migrated.spiderWeaving)
+            check("Spider always among the first two featured pets",migrated.featuredStyles.prefix(2).map(\.id)==["midnight","orbweaver"] && migrated.featuredStyles.filter{$0.id=="orbweaver"}.count==1)
+            migrated.selectSpider()
+            check("direct Spider shortcut selects the full pet",migrated.current.animal == .spider && !migrated.spiderWeaving)
+            (q.spiderAutoWeave,q.respectReduceMotion,q.energyAware,q.selected)=settings
+            q.sounds=false;q.soundVolume=0.3
             check("sound settings are remembered", { let r = Model(); return !r.sounds && r.soundVolume == 0.3 }()); (q.sounds, q.soundVolume) = was
             let a = Model(); a.selected = "marmalade"; a.edit { $0.fur = "3366FF" }; a.edit { $0.name = "Blue" }
             check("editing a built-in makes one copy", a.custom.count == 1 && a.current.name == "Blue" && Style.builtins[1].fur == "F08C2E")

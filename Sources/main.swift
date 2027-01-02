@@ -10,6 +10,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     private var weaveWatch: Timer?
     private var weaveTurn: SpiderPetTurn?
     private var leavePetSilk = false
+    private var manualWeavePreview = false
 
     func applicationDidFinishLaunching(_ n: Notification) {
         let me = Bundle.main.bundleIdentifier ?? ""
@@ -32,8 +33,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         }
         model.onWeave = { [weak self] in self?.togglePetWeave() }
         overlay.onIdleWeave = { [weak self] in
-            guard let self, self.model.enabled, !self.model.spiderMode, !self.model.spiderWeaving,
+            guard let self, self.model.enabled, !self.model.spiderWeaving,
                   self.model.current.animal == .spider else { return }
+            self.manualWeavePreview=false
             self.model.spiderWeaving = true
         }
         if CommandLine.arguments.contains("--spider-pet-window-test") {
@@ -56,17 +58,16 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     private func syncCompanion() {
         guard overlay != nil else { return }
         weaveWatch?.invalidate(); weaveWatch = nil; weaveTurn = nil
-        if !model.enabled { if model.spiderWeaving { model.spiderWeaving = false }; spider.hide(); overlay.stop(); return }
-        if model.spiderMode || model.spiderWeaving {
+        if !model.enabled { manualWeavePreview=false;if model.spiderWeaving { model.spiderWeaving = false }; spider.hide(); overlay.stop(); return }
+        if model.spiderWeaving && model.current.animal == .spider {
             overlay.stop(); SystemPointer.show(); spider.followsSystemReducedMotion = model.respectReduceMotion; spider.show()
-            if model.spiderWeaving && !model.spiderMode {
-                if !spider.isVisible { model.spiderWeaving = false; return }
-                placeSpider()
-                weaveTurn = SpiderPetTurn(origin:NSEvent.mouseLocation,started:ProcessInfo.processInfo.systemUptime,buttons:clickCount())
-                let timer = Timer(timeInterval:0.10,repeats:true) { [weak self] _ in self?.watchPetWeave() }
-                timer.tolerance = 0.02; RunLoop.main.add(timer,forMode:.common); weaveWatch = timer
-            }
+            if !spider.isVisible { model.spiderWeaving=false;return }
+            placeSpider()
+            weaveTurn = SpiderPetTurn(origin:NSEvent.mouseLocation,started:ProcessInfo.processInfo.systemUptime,buttons:clickCount())
+            let timer = Timer(timeInterval:0.10,repeats:true) { [weak self] _ in self?.watchPetWeave() }
+            timer.tolerance = 0.02; RunLoop.main.add(timer,forMode:.common); weaveWatch = timer
         } else {
+            manualWeavePreview=false
             if leavePetSilk && model.current.animal == .spider { spider.leaveSilk(); leavePetSilk=false }
             else { spider.hide();leavePetSilk=false }
             overlay.start()
@@ -77,7 +78,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             guard condition else { spider.hide();overlay.stop();fputs("FAIL "+name+"\n",stderr);exit(3) }
             print("PASS "+name)
         }
-        model.hidePointer=false;model.enabled=true;model.spiderMode=false;model.selected="orbweaver";syncCompanion()
+        model.hidePointer=false;model.enabled=true;model.selected="midnight";syncCompanion()
+        let menu=NSMenu();menuNeedsUpdate(menu)
+        check("Spider is directly visible and only one pet entry",menu.items.contains{$0.title=="Spider / 蜘蛛"} && !menu.items.contains{$0.title=="Spider Web Companion"} && menu.items.first(where:{$0.title=="Style"})?.submenu?.items.prefix(2).map(\.title)==["Midnight","Spider 蜘蛛"])
+        model.selectSpider();menuNeedsUpdate(menu)
+        check("weave command appears directly for selected spider", menu.items.contains{$0.title=="Weave a Web Now / 織網"})
         check("selected spider is a cursor pet",overlay.running && !spider.isVisible)
         togglePetWeave()
         check("web turn replaces only the cursor pet",model.spiderWeaving && !overlay.running && spider.isVisible && !spider.lingering)
@@ -85,10 +90,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         check("return resumes cursor and retains anchored silk only",overlay.running && !model.spiderWeaving && spider.lingering && !spider.isAnimating)
         model.selected="midnight"
         check("selecting another animal clears lingering web",overlay.running && !spider.isVisible)
-        model.spiderMode=true
-        check("separate corner mode retained",!overlay.running && spider.isVisible && !model.spiderWeaving)
-        model.spiderMode=false
-        check("leave corner restores ordinary cursor mode",overlay.running && !spider.isVisible)
+        togglePetWeave()
+        check("other animals cannot activate weaving",overlay.running && !spider.isVisible && !model.spiderWeaving)
+        model.selectSpider();togglePetWeave()
+        check("direct spider selection permits weaving",model.current.animal == .spider && !overlay.running && spider.isVisible)
         model.enabled=false
         check("disable releases the normal pointer",!overlay.running && !spider.isVisible && SystemPointer.visible)
         NSApp.terminate(nil)
@@ -97,14 +102,22 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         [.leftMouseDown,.rightMouseDown,.otherMouseDown].reduce(UInt64(0)) { $0 + UInt64(CGEventSource.counterForEventType(.combinedSessionState,eventType:$1)) }
     }
     private func watchPetWeave() {
-        guard model.spiderWeaving, !model.spiderMode, model.enabled else { weaveWatch?.invalidate(); weaveWatch=nil; return }
+        guard model.spiderWeaving, model.current.animal == .spider, model.enabled else { weaveWatch?.invalidate(); weaveWatch=nil; return }
         guard !spider.isSuspended else { return }
         guard spider.isVisible else { model.spiderWeaving=false; return }
-        if weaveTurn?.shouldReturn(pointer:NSEvent.mouseLocation,now:ProcessInfo.processInfo.systemUptime,buttons:clickCount()) == true { leavePetSilk=true; model.spiderWeaving=false }
+        guard let turn=weaveTurn else { return }
+        let now=ProcessInfo.processInfo.systemUptime,clicks=clickCount()
+        // An explicit "Weave now" offers a full 15-second preview even when
+        // the viewer moves the normal arrow. A real press still ends it.
+        if manualWeavePreview && now-turn.started<15 && clicks==turn.buttons { return }
+        if turn.shouldReturn(pointer:NSEvent.mouseLocation,now:now,buttons:clicks) {
+            leavePetSilk=true;manualWeavePreview=false;model.spiderWeaving=false
+        }
     }
     @objc func togglePetWeave() {
-        guard model.current.animal == .spider,model.enabled,!model.spiderMode else { return }
-        if model.spiderWeaving { leavePetSilk=true }
+        guard model.current.animal == .spider,model.enabled else { return }
+        if model.spiderWeaving { leavePetSilk=true;manualWeavePreview=false }
+        else { manualWeavePreview=true }
         model.spiderWeaving.toggle()
     }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows f: Bool) -> Bool { openStudio(); return true }
@@ -115,10 +128,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         let w = DispatchWorkItem { [weak self] in
             guard let self else { return }
             let s = self.model.current
-            if self.model.spiderMode {
-                self.item.button?.image = nil; self.item.button?.title = "🕷️"; self.item.button?.toolTip = "Spider Web Companion"; return
-            }
-            self.item.button?.title = ""; self.item.button?.toolTip = "Cat Cursor"
+            self.item.button?.title = ""; self.item.button?.toolTip = s.animal == .spider ? "Cat Cursor · Spider 蜘蛛" : "Cat Cursor"
+
             if let i = Still.head(s, px: 66) { let g = NSImage(cgImage: i, size: NSSize(width: 22, height: 22)); g.accessibilityDescription = "Cat Cursor"; self.item.button?.image = g }
             if let i = Still.appIcon(s, px: 512) { NSApp.applicationIconImage = NSImage(cgImage: i, size: NSSize(width: 256, height: 256)) }
         }
@@ -131,19 +142,19 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         let t = NSMenuItem(title: model.enabled ? "Turn Off" : "Turn On", action: #selector(toggle), keyEquivalent: "c"); t.keyEquivalentModifierMask = [.control, .option, .command]; t.target = self; m.addItem(t)
         m.addItem(.separator())
         let styles = NSMenuItem(title: "Style", action: nil, keyEquivalent: ""), sub = NSMenu()
-        for s in model.all { let i = NSMenuItem(title: s.name, action: #selector(pick(_:)), keyEquivalent: ""); i.target = self; i.representedObject = s.id; i.state = s.id == model.selected && !model.spiderMode ? .on : .off; let g = Thumbs.image(s).copy() as! NSImage; g.size = NSSize(width: 26, height: 26); i.image = g; sub.addItem(i) }
+        for s in model.featuredStyles { let i = NSMenuItem(title: s.name, action: #selector(pick(_:)), keyEquivalent: ""); i.target = self; i.representedObject = s.id; i.state = s.id == model.selected ? .on : .off; let g = Thumbs.image(s).copy() as! NSImage; g.size = NSSize(width: 26, height: 26); i.image = g; sub.addItem(i) }
         styles.submenu = sub; m.addItem(styles)
-        add("Spider Web Companion", #selector(toggleSpider), model.spiderMode)
-        if model.current.animal == .spider && !model.spiderMode {
-            add(model.spiderWeaving ? "Return to Cursor" : "Weave a Web Now", #selector(togglePetWeave), model.spiderWeaving)
+        add("Spider / 蜘蛛", #selector(selectSpiderPet), model.current.animal == .spider)
+        if model.current.animal == .spider {
+            add(model.spiderWeaving ? "Return to Cursor / 返回" : "Weave a Web Now / 織網", #selector(togglePetWeave), model.spiderWeaving)
             m.items.last?.isEnabled = model.enabled
         }
-        if model.spiderMode || model.spiderWeaving || spider.lingering {
+        if model.spiderWeaving || spider.lingering {
             add("Clear Spider Web", #selector(clearWeb)); m.items.last?.isEnabled = model.enabled
             if !spider.lingering { add("Move Spider to This Display", #selector(placeSpider)); m.items.last?.isEnabled = model.enabled }
         }
         add(overlay.yarn.present ? "Put the Yarn Away" : "Throw a Ball of Yarn", #selector(yarn))
-        m.items.last?.isEnabled = model.enabled && !model.spiderMode && !model.spiderWeaving
+        m.items.last?.isEnabled = model.enabled && !model.spiderWeaving
         add("Sound Effects", #selector(toggleSounds), model.sounds)
         m.addItem(.separator())
         add("Customize…", #selector(openStudio), key: ",")
@@ -152,8 +163,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     }
     @objc func toggle() { model.enabled.toggle() }
     @objc func toggleSounds() { model.sounds.toggle(); model.sound(.meow) }
-    @objc func pick(_ i: NSMenuItem) { if let s = i.representedObject as? String { model.spiderMode = false; if model.spiderWeaving { model.spiderWeaving=false }; model.selected = s } }
-    @objc func toggleSpider() { if model.spiderWeaving { model.spiderWeaving=false }; model.spiderMode.toggle() }
+    @objc func pick(_ i: NSMenuItem) { if let s = i.representedObject as? String { if model.spiderWeaving { model.spiderWeaving=false }; model.selected = s } }
+    @objc func selectSpiderPet() { model.selectSpider() }
     @objc func clearWeb() { if spider.lingering { spider.hide() } else { spider.clear() } }
     @objc func placeSpider() {
         let screen = window?.isVisible == true ? window?.screen : NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })

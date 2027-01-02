@@ -7,7 +7,8 @@ Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fo
 
 ![Characters running and talking](docs/demo.gif)
 
-**[Download for Mac](https://github.com/ieduer/cat-cursor/releases/download/v1.4.7/Cat-Cursor-Mac-arm64.zip)** · macOS 14 or later, Apple Silicon. Ad hoc signed, without Apple notarization.
+**[Current Mac preview · 1.5.3 RC1](https://github.com/ieduer/cat-cursor/releases/tag/v1.5.3-rc.1)** · macOS 14 or later. **Not Apple-notarized.** Gatekeeper may refuse this package; do not disable security protections. [Installation and trust status / 安裝及安全說明](docs/macos-install.md).
+The old [1.4.7 release](https://github.com/ieduer/cat-cursor/releases/tag/v1.4.7) is a rollback, not the current Mac preview.
 
 **[Download for Windows](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11, new and a little less tested
 
@@ -15,9 +16,7 @@ Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fo
 
 ## Install on a Mac
 
-1. Download and open the zip, then drag **Cat Cursor** to your Applications folder.
-2. Open it. macOS blocks it the first time, because the app isn't registered with Apple (that needs a paid developer account).
-3. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. You only do this once.
+The current download is an **unnotarized preview**. Read the [Mac installation guide](docs/macos-install.md) before opening it. It explains the actual Gatekeeper rejection, architecture, source-only local build alternative, and the future Developer ID notarization gate. If the system doesn't offer an official per-app choice, don't bypass its protections; wait for a notarized build.
 
 ## Install on Windows
 
@@ -38,9 +37,10 @@ Clicks, scrolling, purring and dizzy falls have soft sound effects, and each ani
 
 It also has a ball of yarn you can throw around the screen (in the same menu).
 
-## Orb Weaver — a full spider pet (Mac)
+## Spider / 蜘蛛 — a full spider pet (Mac)
 
-Choose **Orb Weaver** in the Styles gallery or menu. It is an articulated
+Choose **Spider / 蜘蛛** directly in the top menu or the Customize header.
+It is also the second built-in pet, just after Midnight in the always-featured gallery. It is an articulated
 eight-legged pet with the same 16 interactions as the original animals:
 walk/run, sit, sleep/wake, loading, all three presses, drag, shake/fall,
 affection, stretch, talk and scroll/roll. Eight independently posed legs,
@@ -55,30 +55,19 @@ behavior, not a natural-history claim. Colors, eyes and leg span remain editable
 
 ![Orb Weaver's sixteen action poses](docs/spider-pet-actions.png)
 
-**Weave a Web Now** sends only the selected spider to the corner to weave with
-fixed strands. Or enable automatic weaving after 50 seconds without pointer
-activity (respects Reduce Motion). Move or click to resume following; finished
-strands remain fixed for 20 seconds without a second animated spider. Turn off
-the automatic option to keep the spider following/napping like other pets.
-The original independent Spider Web Companion remains a separate option.
+**Weave a Web Now / 織網** sends only Spider to the corner to weave
+fixed strands (14 spokes, 8 capture rings, 157 segments, approximately 14.5 seconds).
+A manual weave gives a fifteen-second viewing window without suppressing input;
+click to return immediately, or move to resume afterwards. Automatic idle weaving
+after 50 seconds continues to respect Reduce Motion and wakes on input. Completed
+strands remain anchored for 20 seconds after Spider returns, without a second
+animal. The old separate Spider Web mode has been removed; existing users of it
+are migrated to the full Spider pet. Clear the web from Spider's menu.
 
-## Spider Web Companion (Mac)
-
-Choose **Spider Web** in the Styles gallery or menu. An independent eight-legged
-spider weaves a web in the corner of your display. Threads stay anchored; the
-spider actually traverses the web. Your normal arrow stays visible and clicks
-pass through the companion. Clear the web or move it to the display containing
-Customize (or the pointer when Customize is closed). Selecting an animal
-returns to the original cursor mode.
-
-![Spider web companion preview](docs/spider-web.png)
+![Live-physics samples of fast corner weaving at 3, 6, 10 and 15 seconds](docs/spider-web-density.jpg)
 
 The web remains bounded, renews periodically and suspends while the display
-sleeps or the session is inactive. The Cursor tab respects macOS Reduce Motion
-and adapts animal frame pacing to Low Power Mode. Ordinary animals have
-spring-based movement, faster waking and optional quiet idle grooming.
-Existing guardians and all 16 actions remain available.
-See [design audit](docs/desktop-pet-research.md) for the research and limits.
+sleeps or the session is inactive. All original animals retain their interactions.
 
 ## 九院爭鋒 · 9 house guardians on Mac
 
@@ -113,6 +102,10 @@ Change the colours, pattern, eyes, ears, tail and accessories, use any emoji or 
 ## Build it yourself
 
 `./build.sh --local NEW_DIRECTORY` builds for this Mac without installing or zipping.
+`./build.sh --package NEW_DIRECTORY` builds a universal ad hoc preview in a fresh
+directory; it is not a notarized release. Public notarized distribution requires
+`Scripts/notarize-release.sh` and the verified Developer ID prerequisites described
+in [Mac installation and trust status](docs/macos-install.md).
 `./build.sh` builds the universal app, zips it and installs it in `~/Applications`
 on first install. It leaves any existing installation in place. Use
 `./build.sh --no-install` for a universal build without installation.

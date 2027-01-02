@@ -98,32 +98,20 @@ enum Thumbs {
 struct Studio: View {
     @ObservedObject var model: Model
     @StateObject var stage = Stage()
-    private static let webPreview = SpiderWebCompanion.previewImage() ?? NSImage()
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Group {
-                    if model.spiderMode { Image(nsImage: Self.webPreview).resizable().scaledToFit().frame(width: 32,height: 32) }
-                    else { Image(nsImage: Still.head(model.current, px: 64).map { NSImage(cgImage: $0, size: NSSize(width: 32, height: 32)) } ?? NSImage()) }
-                }.accessibilityHidden(true)
-                Text(model.spiderMode ? "Spider Web · Cat Cursor" : "Cat Cursor").font(.system(size: 17, weight: .bold))
+                Image(nsImage:Still.head(model.current,px:64).map{NSImage(cgImage:$0,size:NSSize(width:32,height:32))} ?? NSImage()).accessibilityHidden(true)
+                Text("Cat Cursor").font(.system(size:17,weight:.bold))
                 Spacer()
+                Button("Spider / 蜘蛛") { model.selectSpider() }.buttonStyle(Pill(on:model.current.animal == .spider)).accessibilityLabel("Choose Spider 蜘蛛")
                 Toggle(isOn: $model.enabled) { Text(model.enabled ? "On" : "Off").font(.system(size: 13, weight: .semibold)) }.toggleStyle(.switch).tint(gold)
                     .accessibilityLabel("Cat cursor")
             }.padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 6)
 
             HStack(alignment: .top, spacing: 18) {
                 VStack(spacing: 12) {
-                    if model.spiderMode {
-                        ZStack(alignment: .topTrailing) {
-                            RoundedRectangle(cornerRadius: 17).fill(Color(red: 0.19, green: 0.21, blue: 0.23))
-                            Image(nsImage: Self.webPreview).resizable().scaledToFit().padding(10)
-                        }.frame(maxWidth: .infinity).frame(height: 326)
-                        Text("An independent orb-weaver. Silk stays anchored as its eight legs walk and weave.")
-                            .font(.system(size: 12)).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        HStack { Button("Clear web") { model.onClearWeb?() }.buttonStyle(Pill()); Button("Move to this display") { model.onPlaceSpider?() }.buttonStyle(Pill()) }.disabled(!model.enabled)
-                    } else {
                     ZStack(alignment: .bottomTrailing) {
                         ZStack {
                             Ellipse().fill(Color.black.opacity(0.055)).frame(width: 300, height: 126).offset(y: 74)
@@ -136,8 +124,7 @@ struct Studio: View {
                     }
                     Flow {
                         ForEach(Act.allCases) { a in Button(a.label) { stage.play(a); model.sound(a) }.buttonStyle(Pill(on:stage.act == a)) }
-                        if model.current.animal == .spider { Button(model.spiderWeaving ? "Return to Cursor":"Weave Web") { model.onWeave?() }.buttonStyle(Pill(on:model.spiderWeaving)).disabled(!model.enabled) }
-                    }
+                        if model.current.animal == .spider { Button(model.spiderWeaving ? "Return / 返回":"Weave / 織網") { model.onWeave?() }.buttonStyle(Pill(on:model.spiderWeaving)).disabled(!model.enabled) }
                     }
                 }.frame(maxWidth: .infinity)
 
@@ -145,8 +132,8 @@ struct Studio: View {
                     if let notice = model.styleNotice {
                         Text(notice).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
                     }
-                    Picker("", selection: $stage.tab) { Text("Style").tag(0); Text("Cursor").tag(1) }.pickerStyle(.segmented).labelsHidden().disabled(model.spiderMode)
-                    ScrollView { Group { if stage.tab == 0 && !model.spiderMode { StyleEditor(model: model) } else { CursorSettings(model: model) } }.padding(14) }
+                    Picker("", selection: $stage.tab) { Text("Style").tag(0); Text("Cursor").tag(1) }.pickerStyle(.segmented).labelsHidden()
+                    ScrollView { Group { if stage.tab == 0 { StyleEditor(model: model) } else { CursorSettings(model: model) } }.padding(14) }
                         .background(RoundedRectangle(cornerRadius: 14).fill(card))
                 }.frame(width: 300)
             }.padding(.horizontal, 20)
@@ -164,32 +151,24 @@ struct Studio: View {
             HStack(spacing: 8) {
                 Text("Styles").font(.system(size: 13, weight: .bold))
                 Spacer()
-                Button("Surprise me") { model.spiderMode = false; model.add(.random()) }.buttonStyle(Pill())
-                Button("Copy this style") { model.duplicate() }.buttonStyle(Pill()).disabled(model.spiderMode)
-                if !model.spiderMode && !model.current.isBuiltin { Button("Delete") { stage.confirmDelete = model.current }.buttonStyle(Pill()) }
+                Button("Surprise me") { model.add(.random()) }.buttonStyle(Pill())
+                Button("Copy this style") { model.duplicate() }.buttonStyle(Pill())
+                if !model.current.isBuiltin { Button("Delete") { stage.confirmDelete = model.current }.buttonStyle(Pill()) }
             }.padding(.horizontal, 20)
             ScrollViewReader { sc in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        Button { model.spiderMode = true } label: {
-                            VStack(spacing: 2) {
-                                Image(nsImage: Self.webPreview).resizable().scaledToFit().frame(width: 78,height: 72)
-                                    .background(RoundedRectangle(cornerRadius: 9).fill(Color(red: 0.19, green: 0.21, blue: 0.23)))
-                                Text("Spider Web").font(.system(size: 11, weight: model.spiderMode ? .bold : .regular)).lineLimit(1).frame(width: 78)
-                            }.padding(.vertical, 6).padding(.horizontal, 4)
-                                .background(RoundedRectangle(cornerRadius: 12).fill(model.spiderMode ? gold.opacity(0.45) : card)).contentShape(Rectangle())
-                        }.buttonStyle(.plain).id("spider-web").accessibilityLabel("Spider Web Companion").accessibilityAddTraits(model.spiderMode ? .isSelected : [])
-                        ForEach(model.custom.reversed() + Style.builtins) { s in
-                            Button { model.spiderMode = false; if model.spiderWeaving { model.spiderWeaving=false }; model.selected = s.id } label: {
+                        ForEach(model.featuredStyles) { s in
+                            Button { if model.spiderWeaving { model.spiderWeaving=false }; model.selected = s.id } label: {
                                 VStack(spacing: 2) {
                                     Image(nsImage: Thumbs.image(s)).frame(width: 78, height: 72)
-                                    Text(s.name).font(.system(size: 11, weight: s.id == model.selected && !model.spiderMode ? .bold : .regular)).lineLimit(1).frame(width: 78)
+                                    Text(s.name).font(.system(size: 11, weight: s.id == model.selected ? .bold : .regular)).lineLimit(1).frame(width: 78)
                                 }.padding(.vertical, 6).padding(.horizontal, 4)
-                                .background(RoundedRectangle(cornerRadius: 12).fill(s.id == model.selected && !model.spiderMode ? gold.opacity(0.45) : card)).contentShape(Rectangle())
-                            }.buttonStyle(.plain).id(s.id).accessibilityLabel(s.name).accessibilityAddTraits(s.id == model.selected && !model.spiderMode ? .isSelected : [])
+                                .background(RoundedRectangle(cornerRadius: 12).fill(s.id == model.selected ? gold.opacity(0.45) : card)).contentShape(Rectangle())
+                            }.buttonStyle(.plain).id(s.id).accessibilityLabel(s.name).accessibilityAddTraits(s.id == model.selected ? .isSelected : [])
                         }
                     }.padding(.horizontal, 20).padding(.bottom, 16)
-                }.onAppear { let first = model.spiderMode ? "spider-web" : (CommandLine.arguments.contains("--film") ? "voltpaw" : model.selected); DispatchQueue.main.async { sc.scrollTo(first, anchor: .center) } }
+                }.onAppear { let first = CommandLine.arguments.contains("--film") ? "voltpaw" : model.selected; DispatchQueue.main.async { sc.scrollTo(first, anchor: .center) } }
                 .onChange(of: model.selected) { _, n in withAnimation { sc.scrollTo(n, anchor: .center) } }
             }
         }
@@ -235,7 +214,7 @@ struct StyleEditor: View {
                 slider("Abdomen", \.chub, 0.8...1.35); slider("Thorax", \.head, 0.8...1.25)
                 slider("Leg span", \.ears, 0.6...1.4)
                 Toggle("Weave after 50 seconds idle", isOn: $model.spiderAutoWeave)
-                Button(model.spiderWeaving ? "Return to cursor" : "Weave a web now") { model.onWeave?() }.disabled(!model.enabled || model.spiderMode)
+                Button(model.spiderWeaving ? "Return / 返回" : "Weave now / 織網") { model.onWeave?() }.disabled(!model.enabled)
             } else {
                 title("Coat")
                 Picker("Pattern", selection: bind(\.pattern)) { ForEach(Pattern.allCases) { Text($0.label).tag($0) } }
@@ -266,13 +245,12 @@ struct CursorSettings: View {
     @ObservedObject var model: Model
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Toggle("Spider Web Companion", isOn: $model.spiderMode)
-            if model.current.animal == .spider && !model.spiderMode {
+            if model.current.animal == .spider {
                 Toggle("Weave after 50 seconds idle", isOn:$model.spiderAutoWeave)
-                Button(model.spiderWeaving ? "Return to cursor" : "Weave a web now") { model.onWeave?() }.disabled(!model.enabled)
-                if model.spiderWeaving { Text("Move or click to resume following.").font(.caption).foregroundStyle(.secondary) }
+                Button(model.spiderWeaving ? "Return / 返回" : "Weave now / 織網") { model.onWeave?() }.disabled(!model.enabled)
+                if model.spiderWeaving { Text("Click to return; a manual weave gets a 15-second viewing window.").font(.caption).foregroundStyle(.secondary) }
             }
-            if model.spiderMode || model.spiderWeaving {
+            if model.spiderWeaving {
                 Text("The spider weaves in the screen corner. Your normal pointer stays visible; all clicks pass through.").font(.caption).foregroundStyle(.secondary)
                 HStack { Button("Clear web") { model.onClearWeb?() }; Button("Move to this display") { model.onPlaceSpider?() } }.disabled(!model.enabled)
             }
@@ -282,8 +260,8 @@ struct CursorSettings: View {
             HStack { Text("Size").frame(width: 60, alignment: .leading); Slider(value: $model.size, in: 36...150).accessibilityLabel("Size") }
             HStack { Text("Opacity").frame(width: 60, alignment: .leading); Slider(value: $model.opacity, in: 0.3...1).accessibilityLabel("Opacity") }
             Divider()
-            Toggle("Hide the normal arrow", isOn: $model.hidePointer).disabled(model.spiderMode)
-            Toggle("Show a dot where you click", isOn: $model.showDot).disabled(!model.hidePointer || model.spiderMode)
+            Toggle("Hide the normal arrow", isOn: $model.hidePointer)
+            Toggle("Show a dot where you click", isOn: $model.showDot).disabled(!model.hidePointer)
             Toggle("Step aside while I type", isOn: $model.hideTyping)
             Toggle("Nap when I'm away", isOn: $model.naps)
             Divider()

@@ -5,6 +5,23 @@ guard SpiderWebCompanion.logicSelfTest() else {
     fputs("Spider web deterministic world regression failed\n",stderr); exit(1)
 }
 print("Spider web logic PASS: fixed silk, bounded graph, planted contacts, lifetime reset, display geometry.")
+// Density and timing are observable requirements, independent of UI/clock.
+var densityWorld=SpiderWorld(size:CGSize(width:220,height:220))
+let milestones=[3:15,6:30,10:65,15:145]
+for second in 1...15 {
+    for _ in 0..<30 { densityWorld.step(1/30) }
+    if let floor=milestones[second] {
+        guard densityWorld.silk.count>=floor else { fputs("FAIL density at \(second)s\n",stderr);exit(4) }
+        print("PASS density \(second)s = \(densityWorld.silk.count) pinned strands")
+    }
+}
+guard let done=densityWorld.completedAt, (10...15).contains(done),
+      Set(densityWorld.silk.map { s in "\(s.a.x),\(s.a.y):\(s.b.x),\(s.b.y)" }).count == densityWorld.silk.count,
+      densityWorld.silk.count<=SpiderWorld.maxEdges else {
+    fputs("FAIL completed web timing or duplicate strand\n",stderr);exit(4)
+}
+print("PASS complete at \(String(format:"%.2f",Double(done)))s; \(densityWorld.silk.count)/\(SpiderWorld.maxEdges) strand limit")
+
 if CommandLine.arguments.contains("--window-test") {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
@@ -36,6 +53,13 @@ if CommandLine.arguments.contains("--window-test") {
     check("hide stops timer and orders panel out",!spider.isVisible && !spider.isAnimating && windows.allSatisfy { !$0.isVisible })
     NSWorkspace.shared.notificationCenter.post(name:NSWorkspace.screensDidWakeNotification,object:nil)
     check("disabled companion cannot auto-resume",!spider.isVisible && !spider.isAnimating)
+} else if let i=CommandLine.arguments.firstIndex(of:"--density-preview"), CommandLine.arguments.count>i+1 {
+    let dir=URL(fileURLWithPath:CommandLine.arguments[i+1],isDirectory:true)
+    try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
+    for seconds in [3,6,10,15] {
+        let path=dir.appendingPathComponent("web-\(seconds)s.png").path
+        guard SpiderWebCompanion.previewPNG(at:path,seconds:CGFloat(seconds)) else { exit(2) }
+    }
 } else if CommandLine.arguments.count>1 {
     guard SpiderWebCompanion.previewPNG(at:CommandLine.arguments[1]) else { exit(2) }
 }

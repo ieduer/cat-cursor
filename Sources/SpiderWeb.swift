@@ -29,7 +29,8 @@ struct SpiderFoot {
 }
 
 struct SpiderWorld {
-    static let maxEdges = 80
+    static let maxEdges = 180
+    static let targetBuildTime: CGFloat = 13.0
     static let lifetime: CGFloat = 180
     let size: CGSize
     private(set) var hub: CGPoint
@@ -40,6 +41,8 @@ struct SpiderWorld {
     private(set) var age: CGFloat = 0
     private(set) var feet: [SpiderFoot] = []
     private(set) var walking = false
+    private(set) var completedAt: CGFloat?
+    private(set) var constructionSpeed: CGFloat = 180
     private var route: [SpiderRoute] = []
     private var routeIndex = 0
     private var origin: CGPoint
@@ -52,65 +55,84 @@ struct SpiderWorld {
     init(size: CGSize, cycle: Int = 0) {
         self.size = size
         self.cycle = cycle
-        let w = size.width, h = size.height
-        // Slight asymmetry, with a central hub in the triangular corner.
-        hub = CGPoint(x: w * 0.68, y: h * 0.33)
-        let pad: CGFloat = 16
-        anchors = [
-            CGPoint(x: w * 0.31, y: pad),
-            CGPoint(x: w * 0.53, y: pad),
-            CGPoint(x: w * 0.76, y: pad),
-            CGPoint(x: w-pad, y: pad+1),
-            CGPoint(x: w-pad, y: h*0.31),
-            CGPoint(x: w-pad, y: h*0.54),
-            CGPoint(x: w-pad, y: h*0.79),
-            CGPoint(x: w*0.55, y: h*0.66),
-            CGPoint(x: w*0.36, y: h*0.44)
-        ]
-        // Fixed wall pins; only narrow, short threads reach the physical edges.
-        for i in anchors.indices {
-            let p = anchors[i]
-            if i < 3 { silk.append(SpiderSilk(a: CGPoint(x:p.x,y:1), b:p, structural:true)) }
-            if i >= 3 && i <= 6 {
-                silk.append(SpiderSilk(a:CGPoint(x:w-1,y:p.y), b:p, structural:true))
+        let w=size.width,h=size.height
+        let inset:CGFloat = min(15, min(w,h)*0.09)
+        // A compact triangle fixed to two perpendicular desktop boundaries.
+        // Fourteen angularly distributed spokes intersect its perimeter;
+        // the third side is a suspension strand, not an imaginary wall.
+        let left = CGPoint(x:w*0.27,y:inset)
+        let corner = CGPoint(x:w-inset,y:inset)
+        let bottom = CGPoint(x:w-inset,y:h*0.74)
+        hub=CGPoint(x:w*0.72,y:h*0.27)
+        anchors=[]
+        let triangle=[left,corner,bottom]
+        for i in 0..<14 {
+            let theta = -CGFloat.pi/2 + 2*CGFloat.pi*CGFloat(i)/14
+            let ray=CGPoint(x:cos(theta),y:sin(theta))
+            var best=CGFloat.infinity
+            for j in triangle.indices {
+                let a=triangle[j],b=triangle[(j+1)%3],d=b-a
+                let den=ray.x*d.y-ray.y*d.x
+                if abs(den)<0.0001 { continue }
+                let v=a-hub
+                let t=(v.x*d.y-v.y*d.x)/den, u=(v.x*ray.y-v.y*ray.x)/den
+                if t>0 && u>=0 && u<=1 { best=min(best,t) }
             }
+            if best.isFinite { anchors.append(hub+ray*best) }
         }
-        position = anchors[3]
-        origin = position
-        previousPosition = position
-        route = makeRoute()
+        // Begin from one real wall anchor; other wall pins appear when
+        // the spider reaches their attachment nodes, avoiding dangling
+        // pre-painted wires across an otherwise empty desktop.
+        silk.append(SpiderSilk(a:CGPoint(x:anchors[0].x,y:1),b:anchors[0],structural:true))
+        position=anchors[0];origin=position;previousPosition=position
+        route=makeRoute()
+        var prev=position, length:CGFloat=0, delays:CGFloat=0
+        for edge in route {
+            length += distance(prev,edge.target) / (edge.makesSilk ? 1 : 1.17)
+            delays += edge.pause
+            prev=edge.target
+        }
+        // Length-normalised animation means each screen-sized world reaches
+        // the same ~13 s build target, without teleports or concurrent silk.
+        constructionSpeed=length / max(1,Self.targetBuildTime-delays)
         feet = (0..<8).map { i in
             let p = footRest(i, at: position, angle: heading)
             return SpiderFoot(point:p, origin:p, target:p, phase:CGFloat((i + i/4) % 2) * 0.5)
         }
     }
-    /// The route physically traverses every deposited edge, returning along
-    /// existing spokes and connecting concentric irregular rings.
+    /// Every strand is physically traced by the spinner. A radial stitch
+    /// alternates via the next perimeter point rather than unnecessarily
+    /// backtracking all spokes. Capture silk then runs in a tight continuous
+    /// spiral. Each segment is permanently fixed to its completed endpoints.
     private func makeRoute() -> [SpiderRoute] {
-        var r: [SpiderRoute] = []
-        func move(_ p: CGPoint, _ silk: Bool, _ structural: Bool = false, _ pause: CGFloat = 0.10) {
-            r.append(SpiderRoute(target:p, makesSilk:silk, structural:structural, pause:pause))
+        var r:[SpiderRoute]=[]
+        func move(_ p:CGPoint,_ silk:Bool,_ structural:Bool=false,_ pause:CGFloat=0.008) {
+            r.append(SpiderRoute(target:p,makesSilk:silk,structural:structural,pause:pause))
         }
-        move(hub,true,true,0.16)
-        for i in [0,1,2,4,5,6,7,8] {
-            move(anchors[i],true,true,0.14)
-            move(hub,false,false,0.06)
+        move(hub,true,true)
+        for i in 1..<anchors.count {
+            if i%2 == 1 { move(anchors[i],true,true) }
+            else { move(anchors[i],true,true);move(hub,true,true) }
         }
-        // Outer frame, stitched continuously along the fixed anchor nodes.
+        // Finish the final spoke and outer rim (segments already traversed
+        // during radial stitches are reused, never deposited redundantly).
+        if anchors.count%2==0 { move(hub,true,true) }
         move(anchors[0],false)
-        for i in 1..<anchors.count { move(anchors[i],true,true,0.08) }
-        move(anchors[0],true,true,0.08)
-        // Spiral-like capture silk. Distinct vertices, not moving with body.
-        for (ringIndex, scale) in [CGFloat(0.79),0.59,0.41,0.24].enumerated() {
-            let ring = anchors.enumerated().map { i,p -> CGPoint in
-                let d = scale + 0.027 * sin(CGFloat(i)*2.1 + CGFloat(ringIndex)*1.17)
+        for i in 1..<anchors.count { move(anchors[i],i%2==1,true) }
+        move(anchors[0],true,true)
+        // Eight irregular, progressively tighter rings. Slightly bowed
+        // capture silk is drawn as a shallow fixed catenary-esque curve.
+        // The spiral climbs ring-to-ring from the previous endpoint.
+        for (ringIndex,scale) in [CGFloat(0.87),0.75,0.63,0.52,0.41,0.31,0.22,0.14].enumerated() {
+            let ring=anchors.enumerated().map { i,p -> CGPoint in
+                let d = scale + 0.011*sin(CGFloat(i)*1.7+CGFloat(ringIndex)*1.13)
                 return mix(hub,p,d)
             }
-            move(ring[0],true,false,0.12)
-            for i in 1..<ring.count { move(ring[i],true,false,0.05) }
-            move(ring[0],true,false,0.07)
+            move(ring[0],true,false,0.008)
+            for i in 1..<ring.count { move(ring[i],true,false,0.003) }
+            move(ring[0],true,false,0.003)
         }
-        move(hub,false,false,0.5)
+        move(hub,false,false,0)
         return r
     }
 
@@ -120,57 +142,54 @@ struct SpiderWorld {
         return SpiderSilk(a: origin,b:position,structural:route[routeIndex].structural)
     }
     var opacity: CGFloat { min(1,max(0,(Self.lifetime-age)/8)) }
-    var completed: Bool { routeIndex >= route.count }
-    var bodyRadius: CGFloat { min(1, min(size.width,size.height)/180) }
+    var completed: Bool { completedAt != nil }
+    var bodyRadius: CGFloat { min(0.86, min(size.width,size.height)/180) }
 
-    mutating func step(_ raw: CGFloat) {
-        // Never catch up a sleeping desktop with a huge jump.
-        let dt = min(0.10,max(0,raw))
-        guard dt > 0 else { return }
-        age += dt
-        if age >= Self.lifetime {
-            self = SpiderWorld(size:size, cycle:cycle+1)
-            return
+    mutating func step(_ raw:CGFloat) {
+        // Draw at ordinary display cadence, integrate short physical steps
+        // so high-speed weaving cannot skip landings or strand endpoints.
+        var remaining=min(0.10,max(0,raw))
+        while remaining>0.00001 {
+            let dt=min(remaining,1.0/120)
+            integrate(dt);remaining-=dt
         }
-        previousPosition = position
-        if wait > 0 {
-            wait = max(0,wait-dt)
-        } else if routeIndex < route.count {
-            let edge = route[routeIndex]
-            let delta = edge.target - position
-            let remain = hypot(delta.x,delta.y)
-            if remain < 0.01 {
-                arrive(edge)
-            } else {
-                // Silk work is measured, while a return along an existing
-                // spoke is brisk. A small cadence ripple avoids linear sliding.
-                let speed: CGFloat = edge.makesSilk ? 30 : 43
-                let velocity = speed * (0.91 + 0.09*sin(gait*2*CGFloat.pi))
-                let step = min(remain,dt*velocity)
-                position = position + delta * (step/remain)
-                let desired = atan2(delta.y,delta.x)
-                let turn = atan2(sin(desired-heading),cos(desired-heading))
-                heading += turn * min(1,dt*10)
-                if remain <= step + 0.0001 { arrive(edge) }
+    }
+    private mutating func integrate(_ dt:CGFloat) {
+        age+=dt
+        if age>=Self.lifetime { self=SpiderWorld(size:size,cycle:cycle+1);return }
+        previousPosition=position
+        if wait>0 { wait=max(0,wait-dt) }
+        else if routeIndex<route.count {
+            let edge=route[routeIndex],delta=edge.target-position
+            let remain=hypot(delta.x,delta.y)
+            if remain<0.01 { arrive(edge) }
+            else {
+                let rate:CGFloat = completed ? 29 : constructionSpeed*(edge.makesSilk ? 1:1.17)
+                let speed=rate*(0.985+0.015*sin(gait*2*CGFloat.pi))
+                let amount=min(remain,dt*speed)
+                position=position+delta*(amount/remain)
+                let desired=atan2(delta.y,delta.x)
+                let turn=atan2(sin(desired-heading),cos(desired-heading))
+                heading+=turn*min(1,dt*(completed ? 12:36))
+                if remain<=amount+0.0001 { arrive(edge) }
             }
         } else {
-            // After completing the web, the weaver patrols the existing center
-            // and selected spokes, without generating new silk or growing state.
-            completeIdle += dt
-            if completeIdle > 3.5 {
-                let i = (cycle*3 + Int(age*0.27)) % anchors.count
-                route = [
-                    SpiderRoute(target: mix(hub,anchors[i],0.55), makesSilk:false, structural:false, pause:0.38),
+            if completedAt == nil { completedAt=age }
+            completeIdle+=dt
+            if completeIdle>3.5 {
+                let i=(cycle*3+Int(age*0.27))%anchors.count
+                route=[
+                    SpiderRoute(target:mix(hub,anchors[i],0.55),makesSilk:false,structural:false,pause:0.38),
                     SpiderRoute(target:hub,makesSilk:false,structural:false,pause:0.20)
                 ]
-                routeIndex = 0; origin = position; completeIdle = 0
+                routeIndex=0;origin=position;completeIdle=0
             }
         }
-        let velocity = (position - previousPosition) * (1/dt)
-        let speed = hypot(velocity.x,velocity.y)
-        walking = speed > 0.1
-        gait += dt * min(3.1,max(walking ? 1.4 : 0, speed/15))
-        updateFeet(dt, velocity:velocity)
+        let velocity=(position-previousPosition)*(1/dt)
+        let speed=hypot(velocity.x,velocity.y)
+        walking=speed>0.1
+        gait+=dt*min(10.5,max(walking ? 1.4:0,speed/20))
+        updateFeet(dt,velocity:velocity)
     }
 
     private mutating func arrive(_ edge: SpiderRoute) {
@@ -179,6 +198,17 @@ struct SpiderWorld {
             let segment = SpiderSilk(a:origin,b:position,structural:edge.structural)
             if !silk.contains(where:{ ($0.a == segment.a && $0.b == segment.b) || ($0.a == segment.b && $0.b == segment.a) }) {
                 silk.append(segment)
+            }
+        }
+        let inset=min(15,min(size.width,size.height)*0.09)
+        if let p=anchors.first(where:{ distance($0,position)<0.001 }) {
+            let wall:CGPoint?
+            if abs(p.y-inset)<0.05 { wall=CGPoint(x:p.x,y:1) }
+            else if abs(p.x-(size.width-inset))<0.05 { wall=CGPoint(x:size.width-1,y:p.y) }
+            else { wall=nil }
+            if let wall,silk.count<Self.maxEdges {
+                let pin=SpiderSilk(a:wall,b:p,structural:true)
+                if !silk.contains(pin) { silk.append(pin) }
             }
         }
         origin = position
@@ -192,26 +222,33 @@ struct SpiderWorld {
         // During swing, interpolate between the old point and predicted new
         // contact; a sine arch raises the knee. Never translate planted toes
         // with the body. At slow/idle, finish an existing swing then hold.
-        let cadence = min(3.1,max(1.4,hypot(velocity.x,velocity.y)/15))
+        let cadence = min(10.5,max(1.4,hypot(velocity.x,velocity.y)/20))
         for i in feet.indices {
             var foot = feet[i]
             if walking {
                 let old = foot.phase
                 foot.phase = (foot.phase + dt*cadence).truncatingRemainder(dividingBy:1)
                 let swingStart: CGFloat = 0.56
-                if old < swingStart && foot.phase >= swingStart && !foot.swinging {
-                    foot.swinging = true
-                    foot.origin = foot.point
-                    let target = footRest(i,at:position+velocity*0.18,angle:heading)
-                    foot.target = target
+                let stretched = distance(foot.point,position) > 23*bodyRadius
+                if !foot.swinging && ((old < swingStart && foot.phase >= swingStart) || stretched) {
+                    foot.swinging=true;foot.origin=foot.point
+                    if stretched { foot.phase=swingStart }
+                    let lead=min(0.12,0.38/cadence)
+                    foot.target=footRest(i,at:position+velocity*lead,angle:heading)
                 }
                 if foot.swinging {
                     if foot.phase < swingStart {
                         foot.point = foot.target; foot.swinging=false; foot.lift=0
                     } else {
                         let u = min(1,max(0,(foot.phase-swingStart)/(1-swingStart)))
-                        foot.point = mix(foot.origin,foot.target,u*u*(3-2*u))
-                        foot.lift = sin(u*CGFloat.pi)*2.8*bodyRadius
+                        // A swing can react to a sharp change of travel,
+                        // while the earlier ground contact was immutable.
+                        if distance(foot.target,position)>25*bodyRadius {
+                            let newTarget=footRest(i,at:position+velocity*min(0.12,0.22/cadence),angle:heading)
+                            foot.target=mix(foot.target,newTarget,0.45)
+                        }
+                        foot.point=mix(foot.origin,foot.target,u*u*(3-2*u))
+                        foot.lift=sin(u*CGFloat.pi)*2.8*bodyRadius
                     }
                 }
             } else if foot.swinging {
@@ -270,7 +307,7 @@ enum SpiderWebDrawing {
         c.setLineCap(.round); c.setLineJoin(.round)
         // Paired ink and soft light strands read over both white and dark
         // desktops, with genuinely fixed graph endpoints.
-        for s in world.silk { thread(s,c) }
+        strokeSilks(world.silk,c)
         if !silkOnly, let s=world.activeSilk { thread(s,c,active:true) }
         if silkOnly { c.restoreGState(); return }
         let s=world.bodyRadius
@@ -328,14 +365,40 @@ enum SpiderWebDrawing {
         c.restoreGState()
     }
 
-    private static func thread(_ s: SpiderSilk,_ c: CGContext, active: Bool=false) {
-        c.beginPath();c.move(to:s.a);c.addLine(to:s.b)
-        c.setStrokeColor(CGColor(gray:0.12,alpha:s.structural ? 0.24:0.16))
-        c.setLineWidth(s.structural ? 1.02:0.75);c.strokePath()
-        c.beginPath();c.move(to:s.a);c.addLine(to:s.b)
-        c.setStrokeColor(CGColor(red:0.92,green:0.88,blue:0.80,alpha:active ? 0.88:(s.structural ? 0.74:0.55)))
-        c.setLineWidth(s.structural ? 0.59:0.42);c.strokePath()
+    /// Batch paths by material. Four silk draw calls per frame rather than
+    /// 2*N, bounded at 180 segments, with a finer capture strand than radial.
+    private static func addPath(_ s:SpiderSilk,_ c:CGContext) {
+        c.move(to:s.a)
+        if s.structural { c.addLine(to:s.b) }
+        else {
+            let m=mix(s.a,s.b,0.5),d=s.b-s.a,l=hypot(d.x,d.y)
+            // A subtle sag fixed by endpoint geometry. No animated movement
+            // of completed threads; tiny curves reduce polygonal rigidity.
+            let sag=min(0.8,l*0.035)
+            c.addQuadCurve(to:s.b,control:CGPoint(x:m.x,y:m.y+sag))
+        }
     }
+    private static func strokeSilks(_ strands:[SpiderSilk],_ c:CGContext) {
+        for structural in [true,false] {
+            for shadow in [true,false] {
+                c.beginPath()
+                for strand in strands where strand.structural==structural { addPath(strand,c) }
+                if shadow {
+                    c.setStrokeColor(CGColor(gray:0.12,alpha:structural ? 0.23:0.13))
+                    c.setLineWidth(structural ? 0.77:0.49)
+                } else {
+                    c.setStrokeColor(CGColor(red:0.93,green:0.95,blue:0.98,alpha:structural ? 0.69:0.48))
+                    c.setLineWidth(structural ? 0.46:0.28)
+                }
+                c.strokePath()
+            }
+        }
+    }
+    private static func thread(_ s:SpiderSilk,_ c:CGContext,active:Bool=false) {
+        c.beginPath();addPath(s,c);c.setLineWidth(s.structural ? 0.54:0.36)
+        c.setStrokeColor(CGColor(red:0.95,green:0.97,blue:1,alpha:active ? 0.87:0.55));c.strokePath()
+    }
+
 }
 
 // MARK: - Opt-in companion independent from cursor
@@ -500,13 +563,13 @@ final class SpiderWebCompanion {
     }
     private static func staticWorld(size:CGSize) -> SpiderWorld {
         var world=SpiderWorld(size:size)
-        for _ in 0..<(24*140) { world.step(1/24) }
+        for _ in 0..<(30*16) { world.step(1/30) }
         return world
     }
     private func startTimer() {
         timer?.invalidate()
         last=ProcessInfo.processInfo.systemUptime
-        let t=Timer(timeInterval:1/24,repeats:true) { [weak self] _ in
+        let t=Timer(timeInterval:1/30,repeats:true) { [weak self] _ in
             guard let self,self.isVisible,let v=self.content else { return }
             let now=ProcessInfo.processInfo.systemUptime
             v.world.step(CGFloat(now-self.last));self.last=now
@@ -524,8 +587,10 @@ final class SpiderWebCompanion {
         return NSImage(cgImage:g,size:NSSize(width:220,height:220))
     }()
     static func previewImage() -> NSImage? { galleryImage }
-    private static func previewCG(darkBackground:Bool) -> CGImage? {
-        let w=220,h=220,world=staticWorld(size:CGSize(width:w,height:h))
+    private static func previewCG(darkBackground:Bool, seconds:CGFloat=16) -> CGImage? {
+        let w=220,h=220
+        var world=SpiderWorld(size:CGSize(width:w,height:h))
+        for _ in 0..<Int(seconds*30) { world.step(1/30) }
         guard let c=CGContext(data:nil,width:w*2,height:h*2,bitsPerComponent:8,bytesPerRow:0,space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         if darkBackground {
             c.setFillColor(CGColor(red:0.15,green:0.17,blue:0.19,alpha:1));c.fill(CGRect(x:0,y:0,width:w*2,height:h*2))
@@ -534,8 +599,8 @@ final class SpiderWebCompanion {
         SpiderWebDrawing.draw(world,in:c)
         return c.makeImage()
     }
-    static func previewPNG(at path: String) -> Bool {
-        guard let image=previewCG(darkBackground:true),let data=NSBitmapImageRep(cgImage:image).representation(using:.png,properties:[:]) else { return false }
+    static func previewPNG(at path: String, seconds:CGFloat=16) -> Bool {
+        guard let image=previewCG(darkBackground:true,seconds:seconds),let data=NSBitmapImageRep(cgImage:image).representation(using:.png,properties:[:]) else { return false }
         do {try data.write(to:URL(fileURLWithPath:path),options:.atomic);return true} catch {return false}
     }
 
@@ -546,8 +611,8 @@ final class SpiderWebCompanion {
         let old=world.silk
         var former=world
         var stanceCount=0, swingCount=0, silkGrew=false
-        for _ in 0..<(24*145) {
-            world.step(1/24)
+        for _ in 0..<(120*145) {
+            world.step(1/120)
             if world.silk.count > old.count { silkGrew=true }
             guard world.silk.starts(with: old), world.silk.starts(with:former.silk),world.silk.count<=SpiderWorld.maxEdges,
                   world.feet.count==8,world.position.x.isFinite,world.position.y.isFinite,
@@ -563,8 +628,8 @@ final class SpiderWebCompanion {
             }
             former=world
         }
-        guard silkGrew,world.silk.count>=45,stanceCount>500,swingCount>500 else { return false }
-        for _ in 0..<(24*36) { world.step(1/24) }
+        guard silkGrew,world.silk.count>=145,world.completedAt != nil,world.completedAt!>=10,world.completedAt!<=15,stanceCount>500,swingCount>500 else { return false }
+        for _ in 0..<(120*36) { world.step(1/120) }
         guard world.age<2,world.silk.count<=10 else { return false }
         for f in [CGRect(x:-1920,y:120,width:1920,height:1040),CGRect(x:0,y:0,width:1440,height:800),CGRect(x:1440,y:-250,width:1024,height:700),CGRect(x:0,y:0,width:120,height:132)] {
             let r=safeFrame(in:f)
