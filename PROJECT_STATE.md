@@ -1,5 +1,20 @@
 # Cat Cursor on this Mac
 
+## 2027-01-02 · Mac 1.5.2 (20) · Spring-rig Orb Weaver RC1
+
+Apple Silicon executable SHA-256:
+`8cc1dff0acd6cb88d03be82fb35ae3c87df4db3b5feb872a2c36b3ec9d454ce5`.
+477 integrated checks passed, with all sixteen distinct action poses,
+198 pinned support updates in simulated pursuit (max 0.0351 point drift),
+rear spring continuity (peak 0.198 rig units/frame), gait release and
+independent expressive head/abdomen response. Seven isolated App mode
+handoff tests passed after quitting the previous instance; installed binary
+matches, a single background process has both cursor panels on screen,
+Orb Weaver selected for user testing. Reviewed original rendered
+charcoal/gold action sheet. The previous 1.5.1 app and preferences were
+retained. No login registration or user style files replaced. User feel,
+physical latency and extended multi-display/power use remain unverified.
+
 ## 2027-01-02 · Mac 1.5.1 (19) · Orb Weaver RC1
 
 Apple Silicon executable SHA-256

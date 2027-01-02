@@ -44,8 +44,14 @@ Choose **Orb Weaver** in the Styles gallery or menu. It is an articulated
 eight-legged pet with the same 16 interactions as the original animals:
 walk/run, sit, sleep/wake, loading, all three presses, drag, shake/fall,
 affection, stretch, talk and scroll/roll. Eight independently posed legs,
-two pedipalps and eight small eyes use the same depth-rendered rig as the
-other cursor pets; colors, eye size and limb span can be customized.
+two pedipalps and eight eyes use an independent real-time spring skeleton
+with separate thorax, abdomen and head orientation; the main eyes have
+glossy corneas and moving gaze. Four joints per leg are connected and used
+by Show Bones. Supporting toes pin in screen space through ordinary pursuit;
+strides blend into rest, and body turns lead and trail instead of rotating
+as a single object. Original charcoal/gold styling is inspired by the
+expressive anatomy of jumping spiders; orb-web weaving is a fantasy pet
+behavior, not a natural-history claim. Colors, eyes and leg span remain editable.
 
 ![Orb Weaver's sixteen action poses](docs/spider-pet-actions.png)
 

@@ -126,6 +126,8 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
     else if (part == 17) col = u.eye.rgb;
     else if (part == 18) col = u.pupil.rgb;
     else if (part == 19) col = u.fur2.rgb;
+    else if (part == 20 || part == 22) col = u.fur.rgb;
+    else if (part == 21) col = u.inner.rgb;
     if (part == 11 && u.p2.z < 5 && u.p3.w == 1) col = float3(.95, .75, .25) * mix(.8, 1.05, clamp(nrm.y + .7, 0.0, 1.0));
 
     // Gently darker towards the ground, which gives light coats some volume
@@ -186,6 +188,22 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
         col = mix(col, nc, cover((length(g / float2(w2, h2)) - 1) * h2, aa / u.headC.w));
     }
 
+    // Spider-specific volumetric lighting: velvet/charcoal shell, soft rim
+    // and curved glossy corneas. Existing animals keep their original shader.
+    if (u.p3.z == 6) {
+        float3 light = normalize(float3(-.46,.70,.63));
+        float d = clamp(dot(nrm,light),0.0,1.0);
+        float3 halfv=normalize(light+float3(0,0,1));
+        float spec=pow(max(0.0,dot(nrm,halfv)), part==17 || part==18 ? 36.0 : 8.0);
+        if (part==17 || part==18) {
+            col = col * (.58+.52*d) + float3(.79,.85,.94)*spec*(part==18 ? .65 : .23);
+            if (part==18) col += float3(.045,.060,.085)*pow(max(0.0,1.0-nrm.z),2.0);
+        } else if (part!=11) {
+            float furNoise=(hash(floor(p*2.8))-0.5)*0.028;
+            float rimLight=pow(max(0.0,1.0-nrm.z),2.0)*max(0.0,nrm.y*.7+.3);
+            col=col*(.68+.67*d)+float3(.23,.27,.32)*(spec*.20+rimLight*.29)+furNoise;
+        }
+    }
     float inside = cover(D, aa), ow = u.p1.y, rim = cover(D - ow, aa);
     float shadow = u.p3.x * (.85 * smoothstep(9.0, -12.0, S) + .75 * smoothstep(8.0, -5.0, contact));
     float halo = ow > 0 ? .10 * smoothstep(ow + 3.5, ow, D) : 0;

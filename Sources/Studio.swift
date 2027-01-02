@@ -46,6 +46,8 @@ struct StageView: NSViewRepresentable {
             guard window?.occlusionState.contains(.visible) == true else { last = 0; return }
             let dt = last == 0 ? 1 / 60.0 : min(0.05, l.timestamp - last); last = l.timestamp
             stage.anim.house = model.current.house
+            stage.anim.spider = model.current.animal == .spider
+            stage.anim.spiderLegSpan = model.current.ears
             stage.anim.gait = stage.gait
             if stage.anim.finished { stage.anim.play(stage.act, restart: true) }
             stage.anim.step(Float(dt))

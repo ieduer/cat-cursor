@@ -16,7 +16,7 @@ final class Follower {
     var pos = CGPoint(x: 400, y: 400)
     var size: CGFloat = 1                 // points per rig unit
     var allowSleep = true
-    var spider = false
+    var spider = false { didSet { anim.spider=spider } }
     /// Calm mode keeps functional pointer responses and reduces spontaneous
     /// decorative gestures and shake-driven full-body spinning.
     var reducedMotion = false { didSet { anim.reducedMotion = reducedMotion } }
@@ -38,6 +38,7 @@ final class Follower {
         // poison direction, spring velocity or the next pointer contact.
         guard dt.isFinite, dt > 0 else { return }
         clock += dt; cooldown -= dt; cue = nil
+        let oldBody = pos
         let from = last ?? m.p; last = m.p
         let dx = m.p.x - from.x, moved = hypot(dx, m.p.y - from.y)
         let wasIdle = idle
@@ -158,6 +159,7 @@ final class Follower {
             anim.gait = min(4.25,Float(unit)/travel)
         }
         if m.scroll != 0 { anim.rollSpeed = max(4, min(16, Float(abs(m.scroll)) * 1.1 + 4)) * (m.scroll > 0 ? -1 : 1) }
+        if spider { anim.spiderSkeleton.moved(V2(Float((pos.x-oldBody.x)/k),Float((pos.y-oldBody.y)/(k*0.56))),heading:anim.heading) }
         anim.step(Float(dt))
     }
     func jump(to p: CGPoint) {
@@ -166,5 +168,6 @@ final class Follower {
         pos = p; last = p; trail = p; glide = .zero; velocity = 0; idle = 0
         reversals.removeAll(keepingCapacity: true); dirX = 0; runX = 0; runStart = clock
         wanted = anim.heading
+        if spider { anim.spiderSkeleton.reset() }
     }
 }

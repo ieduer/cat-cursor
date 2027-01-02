@@ -284,13 +284,13 @@ enum SpiderWebDrawing {
                               y:knee.y+0.2*(f.point.y-knee.y)+f.lift*cos(heading))
             let ankle=mix(elbow,f.point,0.64)
             c.beginPath();c.move(to:root);c.addLine(to:elbow);c.addLine(to:ankle);c.addLine(to:f.point)
-            c.setStrokeColor(CGColor(red:0.11,green:0.07,blue:0.035,alpha:0.92))
+            c.setStrokeColor(CGColor(red:0.085,green:0.105,blue:0.14,alpha:0.97))
             c.setLineWidth(1.35*s);c.strokePath()
             c.beginPath();c.move(to:root);c.addLine(to:elbow);c.addLine(to:ankle)
-            c.setStrokeColor(CGColor(red:0.44,green:0.30,blue:0.18,alpha:0.68))
+            c.setStrokeColor(CGColor(red:0.55,green:0.57,blue:0.61,alpha:0.76))
             c.setLineWidth(0.55*s);c.strokePath()
             if !f.swinging {
-                c.setFillColor(CGColor(red:0.12,green:0.08,blue:0.045,alpha:0.9))
+                c.setFillColor(CGColor(red:0.12,green:0.14,blue:0.18,alpha:0.96))
                 c.fillEllipse(in:CGRect(x:f.point.x-0.48*s,y:f.point.y-0.48*s,width:0.96*s,height:0.96*s))
             }
         }
@@ -299,10 +299,10 @@ enum SpiderWebDrawing {
         // brown ochre and warm highlights, not a black emoji silhouette.
         c.setShadow(offset:CGSize(width:0.5,height:1.0),blur:1.6,color:CGColor(gray:0,alpha:0.42))
         let abdomen=CGRect(x:-10.3,y:-4.8,width:12.4,height:9.6)
-        c.setFillColor(CGColor(red:0.16,green:0.105,blue:0.065,alpha:1));c.fillEllipse(in:abdomen)
+        c.setFillColor(CGColor(red:0.09,green:0.11,blue:0.15,alpha:1));c.fillEllipse(in:abdomen)
         c.setShadow(offset:.zero,blur:0,color:nil)
         c.saveGState();c.addEllipse(in:abdomen);c.clip()
-        let colors=[CGColor(red:0.55,green:0.39,blue:0.21,alpha:1),CGColor(red:0.18,green:0.115,blue:0.065,alpha:1)]
+        let colors=[CGColor(red:0.36,green:0.40,blue:0.46,alpha:1),CGColor(red:0.075,green:0.09,blue:0.13,alpha:1)]
         if let grad=CGGradient(colorsSpace:CGColorSpace(name:CGColorSpace.sRGB),colors:colors as CFArray,locations:[0,1]) {
             c.drawRadialGradient(grad,startCenter:CGPoint(x:-5,y:-2.6),startRadius:0,endCenter:CGPoint(x:-4,y:0),endRadius:7.7,options:[.drawsAfterEndLocation])
         }
@@ -310,16 +310,18 @@ enum SpiderWebDrawing {
         for i in 0..<3 {
             let x = -7.5 + CGFloat(i)*2.7
             c.beginPath();c.move(to:CGPoint(x:x-1.1,y:-2.6));c.addQuadCurve(to:CGPoint(x:x+0.75,y:0),control:CGPoint(x:x+0.4,y:-1.8));c.addQuadCurve(to:CGPoint(x:x-1.1,y:2.6),control:CGPoint(x:x+0.4,y:1.8))
-            c.setLineWidth(0.65);c.setStrokeColor(CGColor(red:0.19,green:0.11,blue:0.06,alpha:0.72));c.strokePath()
+            c.setLineWidth(0.65);c.setStrokeColor(CGColor(red:0.69,green:0.66,blue:0.57,alpha:0.58));c.strokePath()
         }
         c.restoreGState()
-        c.setFillColor(CGColor(red:0.25,green:0.155,blue:0.09,alpha:1));c.fillEllipse(in:CGRect(x:-1.7,y:-3.8,width:8.1,height:7.6))
-        c.setFillColor(CGColor(red:0.49,green:0.31,blue:0.16,alpha:0.72));c.fillEllipse(in:CGRect(x:0.0,y:-2.9,width:4.3,height:2.4))
+        c.setFillColor(CGColor(red:0.12,green:0.15,blue:0.20,alpha:1));c.fillEllipse(in:CGRect(x:-1.7,y:-3.8,width:8.1,height:7.6))
+        c.setFillColor(CGColor(red:0.34,green:0.38,blue:0.45,alpha:0.80));c.fillEllipse(in:CGRect(x:0.0,y:-2.9,width:4.3,height:2.4))
         for side in [CGFloat(-1),1] {
-            c.setStrokeColor(CGColor(red:0.18,green:0.10,blue:0.05,alpha:1))
+            c.setStrokeColor(CGColor(red:0.71,green:0.66,blue:0.58,alpha:1))
             c.setLineWidth(0.8);c.beginPath();c.move(to:CGPoint(x:4.7,y:side*1.4));c.addQuadCurve(to:CGPoint(x:8.2,y:side*2.6),control:CGPoint(x:7.6,y:side*4.1));c.strokePath()
-            c.setFillColor(CGColor(red:0.035,green:0.022,blue:0.014,alpha:1))
-            c.fillEllipse(in:CGRect(x:4.0,y:side*1.4-0.52,width:1.05,height:1.05))
+            c.setFillColor(CGColor(red:0.94,green:0.76,blue:0.39,alpha:1))
+            c.fillEllipse(in:CGRect(x:3.75,y:side*1.65-0.9,width:1.8,height:1.8))
+            c.setFillColor(CGColor(red:0.025,green:0.04,blue:0.075,alpha:1))
+            c.fillEllipse(in:CGRect(x:4.0,y:side*1.65-0.70,width:1.40,height:1.40))
             c.setFillColor(CGColor(gray:0.91,alpha:0.81));c.fillEllipse(in:CGRect(x:4.20,y:side*1.4-0.40,width:0.32,height:0.32))
         }
         c.restoreGState()

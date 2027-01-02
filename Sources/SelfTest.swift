@@ -20,7 +20,7 @@ enum SelfTest {
         if let spider = Style.builtins.first(where:{$0.animal == .spider}) {
             var signatures = Set<String>()
             for act in Act.allCases {
-                let a = Animator();a.play(act);a.gait = 2
+                let a = Animator();a.spider=true;a.play(act);a.gait = 2
                 var finite = true, eight = true, maxExtent:Float = 0
                 for heading:Float in [0,.pi/2,.pi,-.pi/2] {
                     for t:Float in [0.08,0.26,0.57,0.80] {
@@ -34,6 +34,34 @@ enum SelfTest {
                 check("Orb Weaver eight articulated legs, finite geometry — "+act.rawValue,eight && finite && maxExtent<117)
             }
             check("Orb Weaver distinct action poses",signatures.count==16,"\(signatures.count) distinct")
+            // A live moving spider's stance toe stays in world-space even
+            // as the body translates and changes heading.
+            let live=Follower();live.spider=true;live.size=0.72;live.jump(to:CGPoint(x:500,y:500))
+            func toeWorld(_ f:Follower,_ point:V3,_ h:Float,_ pos:CGPoint)->V2 {
+                let k=Float(f.size*f.shrink),ch=cos(h),sh=sin(h)
+                return V2(Float(pos.x)+k*(point.x*ch-point.y*sh),Float(pos.y)+k*((point.x*sh+point.y*ch)*0.56+point.z*0.8285))
+            }
+            var locks=0,maxError:Float=0,peakChange:Float=0
+            for n in 0..<180 {
+                let before=live.anim.spiderSkeleton.pose, h=live.anim.heading,p=live.pos
+                let t=Double(n)/60
+                live.step(1/60,at(500+100*t,500+24*sin(t*2)))
+                let sk=live.anim.spiderSkeleton
+                for j in sk.lockedLegs {
+                    let old=toeWorld(live,before.legs[j].toe,h,p),new=toeWorld(live,sk.pose.legs[j].toe,live.anim.heading,live.pos)
+                    maxError=max(maxError,simd_length(old-new));locks+=1
+                }
+                if n>2 { peakChange=max(peakChange,simd_length(sk.pose.abdomen-before.abdomen)) }
+            }
+            check("Spider stance contacts pinned during pursuit",locks>100 && maxError<0.1,"\(locks) locked updates, \(maxError) pt drift")
+            check("Spider rear body spring finite and continuous",peakChange>0 && peakChange<4,"\(peakChange) rig units/frame")
+            let beforeStop=live.anim.spiderSkeleton.gaitWeight
+            live.anim.play(.idle);live.anim.step(1/60)
+            check("Spider gait blends after stopping",beforeStop>0.4 && live.anim.spiderSkeleton.gaitWeight>0 && live.anim.spiderSkeleton.gaitWeight<beforeStop)
+            let reactive=Animator();reactive.spider=true;reactive.play(.idle);reactive.seek(0)
+            reactive.turnRate=9;reactive.push=1;reactive.step(1/60)
+            let sp=reactive.spiderSkeleton.pose
+            check("Spider expressive head and abdomen have independent response",abs(sp.headAngles.x)>0 && abs(sp.thorax.y)>abs(sp.abdomen.y))
             let sf = fresh();sf.spider=true
             var sample=at(760,520);sample.leftClicks=1;sf.step(1/60,sample)
             let a=sf.anim, rig=buildRig(a.pose,style:spider,heading:a.heading+a.spin,eyes:a.eyes,spinner:-1,time:a.time,bones:true,animation:a)

@@ -74,7 +74,7 @@ struct Style: Codable, Identifiable, Equatable {
         Style(id: "puppy", name: "Puppy", animal: .dog, pattern: .patches, fur: "FFF4E2", fur2: "A86A3D", eye: "2A1B12", pupil: "1B110B", pupilSize: 0.9, outline: "CDB79C", inner: "A86A3D", nose: true, accessory: .collar, accessoryColor: "3E8EDE", word: "WOOF!"),
         Style(id: "santa", name: "Santa Paws", fur: "050505", accessory: .santa),
         Style(id: "frog", name: "Emoji", animal: .picture, word: "RIBBIT!", emoji: "🐸"),
-        Style(id: "orbweaver", name: "Orb Weaver", animal: .spider, pattern: .tabby, fur: "674629", fur2: "382315", eye: "D7AC6A", pupil: "170F09", pupilSize: 0.77, outline: "FAFAF7", outlineWidth: 0.45, inner: "4F3420", accent: "D9A854", word: "TIK!"),
+        Style(id: "orbweaver", name: "Orb Weaver", animal: .spider, pattern: .tabby, fur: "242831", fur2: "15191F", eye: "F1C66C", pupil: "080D16", pupilSize: 0.82, eyeSize: 1.16, outline: "E7E2D6", outlineWidth: 0.42, inner: "C0B0A1", accent: "F2C96F", word: "TIK!"),
         // Heroes: fur2 is the suit, accessoryColor the cape and boots, accent the power.
     ] + House.styles + [
         Style(id: "voltpaw", name: "Voltpaw", animal: .cat, pattern: .hood, fur: "FFD9A0", fur2: "4B2A9B", eye: "FFFFFF", pupil: "1B1036", pupilSize: 0.72, inner: "FFC83D", nose: true, accent: "27C4F5", accessory: .cape, accessoryColor: "FFC21F", word: "ZAP!", hero: .lightning),

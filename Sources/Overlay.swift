@@ -286,6 +286,7 @@ final class Overlay: NSObject {
         let wasP = follower.pos
         follower.anim.house = style.house
         follower.spider = style.animal == .spider && style.house == nil
+        follower.anim.spiderLegSpan = style.ears
         follower.step(dt, m)
         if script == nil, let c = follower.cue { model.sound(c) }
 

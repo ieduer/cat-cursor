@@ -86,6 +86,9 @@ final class Animator {
     var turnRate: Float = 0          // set by the follower: turning speed, and speeding up (+) or braking (-)
     var push: Float = 0
     var reducedMotion = false
+    let spiderSkeleton = SpiderSkeleton()
+    var spiderLegSpan:Float = 1
+    var spider = false { didSet { if spider != oldValue { spiderSkeleton.reset() } } }
     var house: House? { didSet { if house != oldValue { surface.reset() } } }
     let surface = SurfaceMotion()
     var tapPoint: V2?
@@ -139,6 +142,7 @@ final class Animator {
         strike = (act == .leftPaw || act == .rightPaw || act == .bothPaws) ? 1 - smooth((x - 0.17)/0.23) : 0
         if let house { paintPhase = frac(x/house.period) }
         t = x; time = x; phase = x * gait; rollAngle = x * rollSpeed; wind = act == .run ? 1 : act == .walk ? 0.45 : 0; tailWind = wind; snap()
+        if spider { spiderSkeleton.advance(self,0,snap:true) }
     }
 
     func step(_ dt: Float) {
@@ -154,6 +158,10 @@ final class Animator {
             cadence += (target-cadence)*(1-exp(-7*dt))
             paintPhase = frac(paintPhase+cadence*dt)
             bank += (max(-1,min(1,turnRate*0.10))-bank)*(1-exp(-12*dt))
+            followThrough += (bank-followThrough)*(1-exp(-5*dt))
+        }
+        if spider {
+            bank += (max(-1,min(1,turnRate*0.12))-bank)*(1-exp(-14*dt))
             followThrough += (bank-followThrough)*(1-exp(-5*dt))
         }
         let d = act.duration
@@ -183,6 +191,7 @@ final class Animator {
         pose.squash = max(-0.22, min(0.2, pose.squash)); pose.eyeOpen = clamp01(pose.eyeOpen); pose.mouth = max(0, pose.mouth); pose.tuck = clamp01(pose.tuck)
         pose.earBack = max(-0.15, min(1, pose.earBack))
         if act != .roll { pose.tailUp = max(-0.35, pose.tailUp); pose.tailCurl = max(-0.12, pose.tailCurl) }
+        if spider { spiderSkeleton.advance(self,dt) }
     }
 
     /// Contact is immediate. Return appendages smoothly along the same
